@@ -1,9 +1,9 @@
-# renovate: datasource=github-releases depName=fclairamb/solidping
+# renovate: datasource=github-releases depName=solidping/solidping
 SOLIDPING_VERSION = v0.68.0
 
 # The container image tag has no leading "v".
 SOLIDPING_IMAGE = ghcr.io/fclairamb/solidping:$(patsubst v%,%,$(SOLIDPING_VERSION))
-SPEC_URL = https://raw.githubusercontent.com/fclairamb/solidping/$(SOLIDPING_VERSION)/server/internal/app/openapi/openapi.yaml
+SPEC_URL = https://raw.githubusercontent.com/solidping/solidping/$(SOLIDPING_VERSION)/server/internal/app/openapi/openapi.yaml
 TEST_PORT ?= 4000
 
 .PHONY: generate lint test test-server test-server-stop

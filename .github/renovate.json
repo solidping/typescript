@@ -29,13 +29,13 @@
       "automerge": false
     },
     {
-      "description": "The node version pinned in CI and in the package metadata is the SDK's supported minimum (fclairamb/solidping#1117, Minimum versions): raising it is a breaking change, done by hand when the minimum reaches its end of life. The 'latest' CI job follows the newest release on its own.",
+      "description": "The node version pinned in CI and in the package metadata is the SDK's supported minimum (solidping/solidping#1117, Minimum versions): raising it is a breaking change, done by hand when the minimum reaches its end of life. The 'latest' CI job follows the newest release on its own.",
       "matchDepNames": ["node"],
       "enabled": false
     },
     {
       "description": "A SolidPing release (Makefile SOLIDPING_VERSION): its PR regenerates the SDK in CI, then merges itself once green and is released, whatever the update type. Labels: `automerge` (wabot enables GitHub auto-merge and keeps the branch up to date, which also covers the regenerate commit Renovate would not automerge), `autopilot` (the repo's autopilot tick fixes the PR when CI fails) and `autorelease` (the release PR it triggers goes on autopilot, so the SDK ships the new API). Must stay AFTER the automerge rules: the last matching rule wins.",
-      "matchDepNames": ["fclairamb/solidping"],
+      "matchDepNames": ["solidping/solidping"],
       "addLabels": ["solidping-bump", "automerge", "autopilot", "autorelease"],
       "semanticCommitType": "feat",
       "semanticCommitScope": "api",

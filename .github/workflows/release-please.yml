@@ -6,7 +6,7 @@
 #
 # npm trusted publishing can only be configured on a package that exists:
 # the very first version is published once by hand (`npm publish`), then the
-# package gets the trusted publisher fclairamb/solidping-typescript,
+# package gets the trusted publisher solidping/typescript,
 # workflow release-please.yml, environment npm.
 #
 # Secrets:
