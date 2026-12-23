@@ -2,10 +2,25 @@
 
 ## [0.9.0](https://github.com/solidping/typescript/compare/v0.8.0...v0.9.0) (2026-12-23)
 
+The client now follows the SolidPing API up to v0.77.0.
+
+**Breaking:** the discovery scan operations are gone from the API and from the client: `listDiscoveryTypes`, `startDiscoveryScan`, `listDiscoveryScans`, `getDiscoveryScan` and `cancelDiscoveryScan`, with the types `DiscoveryType`, `DiscoveryScan`, `DiscoveryScanProgress` and `StartDiscoveryScanRequest`. Discovery is now a setting of a check: see the discovery entry below.
 
 ### Features
 
-* **api:** update dependency solidping/solidping to v0.77.0 ([#36](https://github.com/solidping/typescript/issues/36)) ([974864a](https://github.com/solidping/typescript/commit/974864a4d0a74ed53fe83d771914a90dc4452724))
+* **api:** discovery: list the checks with discovery on (`listDiscoverySources`), list what a check's target holds now (`runCheckDiscovery`) and restore a dismissed suggestion (`restoreDiscoveredCheck`); `listDiscoveredChecks` filters by state and source check ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** checks: invert a check's result (`inverted`), new types `lan-scan`, `mqtt-listen` and `pterodactyl`, and the first-boot samples are marked (`sample`); `getCheckStats` takes the filters `q`, `type`, `status`, `labels` and `checkGroupUid` ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** check templates: save a check as a template, share it, create checks from it and update the linked ones (`saveCheckAsTemplate`, `listSharedTemplates`, `getSharedTemplate`, `resolveTemplate`, `createCheckFromTemplate`, `listTemplateLinkedChecks`, `propagateTemplate`, `detachTemplateLink`, `setTemplateVisibility`, `downloadTemplateDocument`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** knowledge: write contexts and notes on an organization, a group or a check, with their versions (`listKnowledge`, `createKnowledge`, `getKnowledge`, `updateKnowledge`, `deleteKnowledge`, `listKnowledgeVersions`, `revertKnowledge`, `validateKnowledge`, `knowledgeTriggerMatches`), and read the effective context of a check or an incident (`getCheckContext`, `getIncidentContext`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** agents and private regions: manage an organization's agents (`listAgents`, `updateAgent`, `revokeAgent`), its private regions (`listPrivateRegions`, `createPrivateRegion`, `updatePrivateRegion`, `deletePrivateRegion`) and its default regions (`getOrgDefaultRegions`, `setOrgDefaultRegions`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** compliance: export the audit log (`exportEvents`), download the evidence pack of a period (`getEvidencePack`), read the evidence API (`getEvidenceIndex`, `getEvidenceInventory`, `getEvidenceIncidents`, `getEvidenceChanges`, `getEvidenceAvailability`, `listEvidenceTokens`), and get the access review and monitoring coverage reports (`getAccessReview`, `completeAccessReview`, `getMonitoringCoverage`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** channels: stream the audit log through an integration (`auditStream`, `testAuditStream`, `retryAuditStream`, `skipAuditStream`) and manage the tokens of an AI agent integration (`listAgentTokens`, `createAgentToken`, `revokeAgentToken`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** sign-in: optional username (`username`), passkey step-up (`beginPasskeyStepUp`, `finishPasskeyStepUp`), mobile app sign-in (`getAppSignIn`, `confirmAppSignIn`, `cancelAppSignIn`), a redirect mode with PKCE for the device authorization, and scoped tokens (`scopes`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** org settings: require two-factor authentication (`requireTwoFactor`) and keep the audit log longer than the server does (`auditRetentionDays`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** status pages: set the refresh interval (`refreshIntervalSeconds`), hide the past incidents or the recent updates (`pastIncidents`, `recentUpdates`), and get the web app manifest (`statusPageManifest`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** the dependency graph can be returned as a Mermaid flowchart (`format`, `status` in `getOrgDependencyGraph`), and the progress of the getting-started guide can be read (`getOnboardingProgress`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** system: list the live workers (`listSystemWorkers`), manage the cloud regions (`getSystemRegions`, `setSystemRegions`) and the signing keys (`listSigningKeys`, `rotateSigningKey`, `revokeSigningKey`), and follow the encryption status and the server-wide audit streams (`getEncryptionStatus`, `listSystemAuditStreams`, `retrySystemAuditStream`) ([#36](https://github.com/solidping/typescript/issues/36))
+* **api:** SolidPing API bumped from v0.68.0 to v0.77.0 ([#36](https://github.com/solidping/typescript/issues/36)) ([974864a](https://github.com/solidping/typescript/commit/974864a4d0a74ed53fe83d771914a90dc4452724))
 
 ## [0.8.0](https://github.com/fclairamb/solidping-typescript/compare/v0.7.0...v0.8.0) (2026-12-12)
 
