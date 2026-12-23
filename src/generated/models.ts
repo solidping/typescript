@@ -90,6 +90,83 @@ export interface AcceptInviteRequest {
   [key: string]: unknown;
 }
 
+export interface AccessReviewCredentials {
+  active: number;
+  lastUsedAt: string | null;
+  [key: string]: unknown;
+}
+
+export interface AccessReviewLast {
+  completedAt: string;
+  completedBy: {
+    uid: string;
+    email: string;
+    [key: string]: unknown;
+  } | null;
+  [key: string]: unknown;
+}
+
+export interface AccessReviewResponse {
+  data: Array<AccessReviewRow>;
+  lastReview: {
+    completedAt: string;
+    completedBy: {
+      uid: string;
+      email: string;
+      [key: string]: unknown;
+    } | null;
+    [key: string]: unknown;
+  } | null;
+  generatedAt: string;
+  [key: string]: unknown;
+}
+
+export interface AccessReviewRow {
+  userUid: string;
+  email: string;
+  name: string;
+  role: 'owner' | 'admin' | 'user' | 'viewer' | (string & {});
+  /** Who granted the role (`oidc_group`), null for a local grant. */
+  roleSource: string | null;
+  signInMethods: Array<
+    | 'password'
+    | 'passkey'
+    | 'google'
+    | 'github'
+    | 'gitlab'
+    | 'microsoft'
+    | 'discord'
+    | 'oidc'
+    | 'saml'
+    | 'ldap'
+    | (string & {})
+  >;
+  twoFactor: {
+    enabled: boolean;
+    totp: boolean;
+    passkeys: number;
+    [key: string]: unknown;
+  };
+  joinedAt: string;
+  userCreatedAt: string;
+  lastSignInAt: string | null;
+  lastActiveAt: string | null;
+  tokens: AccessReviewCredentials;
+  oauthGrants: AccessReviewCredentials;
+  invitedBy: {
+    uid: string;
+    email: string;
+    [key: string]: unknown;
+  } | null;
+  [key: string]: unknown;
+}
+
+export interface AccessReviewUserRef {
+  uid: string;
+  email: string;
+  [key: string]: unknown;
+}
+
 export interface ActivationFunnelResponse {
   data: Array<ActivationFunnelRow>;
   [key: string]: unknown;
@@ -305,6 +382,8 @@ export interface AdminUpdateUserResponse {
 export interface AdminUserRow {
   uid: string;
   email: string;
+  /** Optional sign-in name. Omitted when unset. */
+  username?: string;
   name: string;
   avatarUrl: string;
   superAdmin: boolean;
@@ -324,6 +403,51 @@ export interface AdminUsersListResponse {
   data: Array<AdminUserRow>;
   /** Users matching the search, before paging. */
   total: number;
+  [key: string]: unknown;
+}
+
+export interface AgentToken {
+  uid: string;
+  name: string;
+  createdAt: string;
+  lastActiveAt?: string;
+  [key: string]: unknown;
+}
+
+export interface AgentTokenCreated {
+  uid: string;
+  name: string;
+  /** The token, shown this once. */
+  token: string;
+  scopes: Array<string>;
+  mcpUrl: string;
+  createdAt: string;
+  [key: string]: unknown;
+}
+
+export interface AgentTokenList {
+  data: Array<AgentToken>;
+  agentName?: string;
+  mcpUrl: string;
+  [key: string]: unknown;
+}
+
+export interface AppSignInDecisionRequest {
+  /** The `requestId` of the confirmation page's address */
+  requestId: string;
+  [key: string]: unknown;
+}
+
+export interface AppSignInDecisionResponse {
+  /** The app's address, with `code` or `error=access_denied` */
+  redirectUrl: string;
+  [key: string]: unknown;
+}
+
+export interface AppSignInResponse {
+  /** Email of the account; empty when it has none */
+  email: string;
+  name?: string;
   [key: string]: unknown;
 }
 
@@ -380,6 +504,48 @@ export interface ApplyResult {
 export interface ApproveMembershipRequestRequest {
   /** Role to grant the new member (default `user`). `viewer` is read-only and enforced as such: every state-changing request is refused with 403 FORBIDDEN — a viewer reads everything and changes nothing, except their own notification settings and their own API tokens. */
   role?: 'admin' | 'user' | 'viewer' | (string & {});
+  [key: string]: unknown;
+}
+
+/** The audit stream of the integration, when it has one. */
+export interface AuditStream {
+  enabled: boolean;
+  categories: Array<string>;
+  status?: AuditStreamStatus;
+  [key: string]: unknown;
+}
+
+/** The audit stream of an integration (webhook only). Omitted on a PATCH: untouched. `categories` omitted on enable: the default set. */
+export interface AuditStreamRequest {
+  enabled?: boolean;
+  /** Event families to stream (auth, member, integration, escalation_policy, oncall_schedule, status_page, maintenance_window, team, config, org, agent, private_region, check, incident, statuspage, status_update, region, discovery). Never empty when enabled. */
+  categories?: Array<string>;
+  [key: string]: unknown;
+}
+
+/** Delivery state, present while the stream is enabled. */
+export interface AuditStreamStatus {
+  state: 'active' | 'failing' | 'paused' | 'stopping' | (string & {});
+  pausedReason?: 'integration_disabled' | 'type_disabled_on_server' | (string & {});
+  stopReason?: 'disabled' | 'integration_disabled' | 'integration_deleted' | (string & {});
+  lastSuccessAt?: string;
+  /** Time of the last delivered event */
+  lastEventAt?: string;
+  consecutiveFailures: number;
+  failingSince?: string;
+  nextAttemptAt: string;
+  lastError?: {
+    at: string;
+    eventUid?: string;
+    eventType?: string;
+    error: string;
+    httpStatusCode?: number;
+    [key: string]: unknown;
+  };
+  /** Events waiting after the cursor, capped at 1000. Detail endpoint only. */
+  pendingCount?: number;
+  /** Detail endpoint only. */
+  oldestPendingAt?: string;
   [key: string]: unknown;
 }
 
@@ -481,6 +647,8 @@ export interface BulkCheckChanges {
   regionPool?: Array<string>;
   confirmationPeriodSeconds?: number;
   recoveryPeriodSeconds?: number;
+  /** `false` keeps the samples as ordinary checks. `true` is refused. */
+  sample?: boolean;
   [key: string]: unknown;
 }
 
@@ -498,7 +666,7 @@ export interface BulkCreateStatusPageResourcesResponse {
 }
 
 export interface ChangePasswordRequest {
-  /** The password currently on the account. Required unless the account has no password yet (SSO-only sign-up), in which case it is ignored. */
+  /** The password currently on the account. Required unless the account has no password yet (SSO-only sign-up), in which case it is ignored, or the account is in a forced rotation (`mustChangePassword`) and the session signed in within the last 10 minutes, in which case it may be omitted (if sent, it is ... */
   currentPassword?: string;
   /** Must differ from the current password. */
   newPassword: string;
@@ -509,7 +677,7 @@ export interface ChangePasswordRequest {
 
 export interface Channel {
   uid: string;
-  /** Channel type (slack, discord, webhook, email, ...) */
+  /** Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...) */
   type: string;
   name: string;
   /** Optional per-organization-unique manifest key set by `sp apply`. */
@@ -531,8 +699,15 @@ export interface Channel {
     error: string;
     /** HTTP status returned by the target, when there was one */
     httpStatusCode?: number;
+    /** What failed: an incident notification, or the audit stream of the integration. The more recent of the two is reported. */
+    source?: 'notification' | 'audit_stream' | (string & {});
     [key: string]: unknown;
   } | null;
+  auditStream?: AuditStream;
+  /** Names of the webhook or otlp-logs headers sealed at rest (`settings.secretHeaders`), sorted. Their values are never returned. */
+  secretHeaderNames?: Array<string>;
+  /** True when credential settings were masked because the caller is not an org admin: webhook URLs (`settings.webhook_url` of discord, googlechat, mattermost, msteams and slack-webhook, `settings.url` of webhook) keep only their scheme and host (`https://hooks.slack.com/…`), and webhook header values ... */
+  masked?: boolean;
   [key: string]: unknown;
 }
 
@@ -557,6 +732,8 @@ export interface ChannelTestResult {
 }
 
 export interface Check {
+  template?: TemplateInfo;
+  templateSource?: TemplateSourceInfo;
   /** Whether the caller may edit the check: true for the user role and above, and for a viewer whose team has the edit right on the check's group or one of its parents. Absent where the answer does not depend on the caller (bulk and import responses). */
   canEdit?: boolean;
   uid: string;
@@ -593,6 +770,7 @@ export interface Check {
     | 'grpc'
     | 'kafka'
     | 'mqtt'
+    | 'mqtt-listen'
     | 'a2s'
     | 'minecraft'
     | 'rabbitmq'
@@ -615,6 +793,8 @@ export interface Check {
     | 'health'
     | 'vendor-status'
     | 'sleep'
+    | 'lan-scan'
+    | 'pterodactyl'
     | (string & {});
   /** Check-specific configuration; the fields accepted depend on `type`. HTTP checks additionally accept `verifySsl` (boolean, default true — set false to skip TLS certificate verification), `followRedirects` (boolean, default true — set false to stop at the first response instead of following ... */
   config?: Record<string, unknown>;
@@ -658,6 +838,8 @@ export interface Check {
     | (string & {});
   /** When the check entered its current status. Omitted until the first transition. */
   statusChangedAt?: string;
+  /** When the check was last disabled. Omitted while it is enabled. */
+  disabledAt?: string;
   /** Execution time of the newest REAL result (up, down, timeout, error, warning) across every region — never a created, running or abandoned placeholder. Omitted for a check that never produced one. */
   lastResultAt?: string;
   /** max(3 × period, 5 min) in seconds: how long the check may go without a real result before it becomes `stale`. */
@@ -690,6 +872,7 @@ export interface Check {
   /** What failQuorum resolves to for the check's current regions: how many of them must be failing, for the confirmation period, before the check is down. Omitted for passive checks (no regions). */
   effectiveFailQuorum?: number;
   regionalIssue?: RegionalIssue;
+  discovery?: CheckDiscovery;
   /** Flapping (adaptive recovery) window. If a check flaps repeatedly within this rolling window, it must stay stable progressively longer before each auto-resolve. 0 = adaptive recovery off (constant recovery period). */
   flappingWindowSeconds?: number;
   /** Degraded detection, failure rule: fires when this many of the last `degradedFailuresWindow` countable probes failed. 0 = off. Always the RESOLVED value and never null: a check that never configured degraded detection stores no value, and this reports the default the check is actually running under. */
@@ -704,10 +887,16 @@ export interface Check {
   slowThresholdMs?: number;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies at save time, so results and incidents carry the flipped status while the raw verdict stays available in the result output. ... */
+  inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off (constant recovery period). */
   flapBackoffFactor?: number;
   /** Cap on the adaptive recovery period: required recovery never exceeds this multiple of the base recovery period (also hard-capped at 30 minutes). */
   maxRecoveryMultiplier?: number;
+  /** True for a check the server seeded as a sample at first boot; omitted for an ordinary check. */
+  sample?: boolean;
+  /** Omitted for an ordinary check. `pending`: seeded, has not had a successful run on this server yet; its failures open no incident and do not count in the organization's availability. `ok`: has worked at least once, an ordinary check from then on. `unavailable`: never worked within 10 minutes of its ... */
+  sampleState?: 'pending' | 'ok' | 'unavailable' | (string & {});
   /** Live adaptive-recovery (flapping) state — the effective, lazy-reset-aware counterpart of flappingWindowSeconds / flapBackoffFactor / maxRecoveryMultiplier above. Omitted when the flapping feature is off for this check, or when no flap state has accumulated (no outage yet, or the rolling window has ... */
   flapState?: {
     /** Number of outages counted inside the current rolling flapping window. 1 means the 2nd outage within the window — the first one that actually counts as a flap. */
@@ -803,6 +992,27 @@ export interface CheckConfigSchemaRef {
   checkType: string;
   /** Path of the schema document */
   ref: string;
+  [key: string]: unknown;
+}
+
+/** Where a check promoted from a listing comes from, and how it stands with its source. On the single-check route, and on the list with `with=discovery`. Absent on a check no live discovered row points to. */
+export interface CheckDiscovery {
+  /** The check whose listing found the thing. */
+  sourceCheckUid: string;
+  /** The region of the listing, empty for the server. */
+  sourceRegion: string;
+  /** What promotion applied towards the source check. */
+  relation: 'through' | 'depends' | 'autonomous' | (string & {});
+  /** The last listing that held the thing. */
+  lastSeenAt: string | null;
+  /** The first complete listing that did not hold it. */
+  missingSince: string | null;
+  /** Set once the thing missed `discovery.goneAfter` listings in a row: the check is gone from its source. A check a listing created (`discovery.autoCreate`) is then paused, and resumed when the thing is listed again; any other one keeps running. Cleared when the thing is listed again. */
+  goneAt: string | null;
+  /** Why discovery could not update the check: the validation message of the refused update, or "managed" for a check under config-as-code. */
+  reconcileError: string | null;
+  /** The owned fields (`name`, `config.<key>`) a person changed on the check: discovery leaves them alone. */
+  handEdited: Array<string>;
   [key: string]: unknown;
 }
 
@@ -918,6 +1128,8 @@ export interface CheckJobView {
 
 /** A check as it appears on the list endpoint (GET /checks) — identical to Check except lastResult is the slim LastResultListItem shape and scheduling is never present (detail-only, see CheckScheduling). */
 export interface CheckListItem {
+  template?: TemplateInfo;
+  templateSource?: TemplateSourceInfo;
   /** Whether the caller may edit the check: true for the user role and above, and for a viewer whose team has the edit right on the check's group or one of its parents. Absent where the answer does not depend on the caller (bulk and import responses). */
   canEdit?: boolean;
   uid: string;
@@ -954,6 +1166,7 @@ export interface CheckListItem {
     | 'grpc'
     | 'kafka'
     | 'mqtt'
+    | 'mqtt-listen'
     | 'a2s'
     | 'minecraft'
     | 'rabbitmq'
@@ -976,6 +1189,8 @@ export interface CheckListItem {
     | 'health'
     | 'vendor-status'
     | 'sleep'
+    | 'lan-scan'
+    | 'pterodactyl'
     | (string & {});
   /** Check-specific configuration; the fields accepted depend on `type`. HTTP checks additionally accept `verifySsl` (boolean, default true — set false to skip TLS certificate verification), `followRedirects` (boolean, default true — set false to stop at the first response instead of following ... */
   config?: Record<string, unknown>;
@@ -1019,6 +1234,8 @@ export interface CheckListItem {
     | (string & {});
   /** When the check entered its current status. Omitted until the first transition. */
   statusChangedAt?: string;
+  /** When the check was last disabled. Omitted while it is enabled. */
+  disabledAt?: string;
   /** Execution time of the newest REAL result (up, down, timeout, error, warning) across every region — never a created, running or abandoned placeholder. Omitted for a check that never produced one. */
   lastResultAt?: string;
   /** max(3 × period, 5 min) in seconds: how long the check may go without a real result before it becomes `stale`. */
@@ -1051,6 +1268,7 @@ export interface CheckListItem {
   /** What failQuorum resolves to for the check's current regions: how many of them must be failing, for the confirmation period, before the check is down. Omitted for passive checks (no regions). */
   effectiveFailQuorum?: number;
   regionalIssue?: RegionalIssue;
+  discovery?: CheckDiscovery;
   /** Flapping (adaptive recovery) window. If a check flaps repeatedly within this rolling window, it must stay stable progressively longer before each auto-resolve. 0 = adaptive recovery off (constant recovery period). */
   flappingWindowSeconds?: number;
   /** Degraded detection, failure rule: fires when this many of the last `degradedFailuresWindow` countable probes failed. 0 = off. Always the RESOLVED value and never null: a check that never configured degraded detection stores no value, and this reports the default the check is actually running under. */
@@ -1065,10 +1283,16 @@ export interface CheckListItem {
   slowThresholdMs?: number;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies at save time, so results and incidents carry the flipped status while the raw verdict stays available in the result output. ... */
+  inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off (constant recovery period). */
   flapBackoffFactor?: number;
   /** Cap on the adaptive recovery period: required recovery never exceeds this multiple of the base recovery period (also hard-capped at 30 minutes). */
   maxRecoveryMultiplier?: number;
+  /** True for a check the server seeded as a sample at first boot; omitted for an ordinary check. */
+  sample?: boolean;
+  /** Omitted for an ordinary check. `pending`: seeded, has not had a successful run on this server yet; its failures open no incident and do not count in the organization's availability. `ok`: has worked at least once, an ordinary check from then on. `unavailable`: never worked within 10 minutes of its ... */
+  sampleState?: 'pending' | 'ok' | 'unavailable' | (string & {});
   /** Live adaptive-recovery (flapping) state — the effective, lazy-reset-aware counterpart of flappingWindowSeconds / flapBackoffFactor / maxRecoveryMultiplier above. Omitted when the flapping feature is off for this check, or when no flap state has accumulated (no outage yet, or the rolling window has ... */
   flapState?: {
     /** Number of outages counted inside the current rolling flapping window. 1 means the 2nd outage within the window — the first one that actually counts as a flap. */
@@ -1185,6 +1409,8 @@ export interface CheckStats {
   down: number;
   /** Enabled checks failing hard (status down or error), i.e. down excluding timeouts. */
   hardDown: number;
+  /** Checks seeded as samples at first boot (any sample state), same scope as `total`. */
+  samples?: number;
   /** 100 * successful / total over the trailing 24h window, combining `hour` rollup rows and `raw` result rows (successful = up + warning; lifecycle markers and reaped/abandoned raw rows are excluded from both sides). `null` when the window has no countable data (an empty or brand-new org) — never a ... */
   availability24h: number | null;
   /** `availability24h` over the trailing 7 days, also counting `day` rollup rows that start inside the window. `null` when the window has no countable data. */
@@ -1207,6 +1433,12 @@ export interface CheckTypeInfo {
   defaultPeriodSeconds?: number;
   /** The type can run through a tunnel — an ssh or socks5 check, possibly chained (`tunnelCheckUid`). */
   supportsTunnel?: boolean;
+  /** The type lists what its target holds (a docker check lists its containers) and accepts the `discovery` config key. */
+  supportsDiscovery?: boolean;
+  /** Default of `discovery.goneAfter` for the type. Absent on a type without discovery. */
+  defaultGoneAfter?: number;
+  /** The listings of the type can create checks (`discovery.autoCreate` and `discovery.address`). */
+  supportsAutoCreate?: boolean;
   /** The type honours the shared `ipVersion` key (auto/ipv4/ipv6). */
   supportsIpVersion?: boolean;
   /** The type's config accepts a local Unix socket target in place of a host and port (e.g. `socket` for tcp). */
@@ -1409,12 +1641,131 @@ export interface CrawlReportListResponse {
 }
 
 export interface CreateChannelRequest {
-  /** Channel type (slack, discord, webhook, email, ...) */
+  /** Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...) */
   type: string;
   name: string;
   enabled?: boolean;
   isDefault?: boolean;
   settings?: Record<string, unknown>;
+  auditStream?: AuditStreamRequest;
+  [key: string]: unknown;
+}
+
+export interface CreateCheckFromTemplateRequest {
+  /** Re-notify the check's channels every this many seconds while an incident stays open and unacknowledged (`incident.reminder`). `null` inherits the organization default, `0` turns reminders off, otherwise 900 to 86400 (15 minutes to 24 hours). Any other value is a `VALIDATION_ERROR`. Omit or send ... */
+  reminderIntervalSeconds?: number | null;
+  /** Per-check path-trace policy (see the Check schema). `inherit` puts the check back under the organization default. Omit to leave unchanged. */
+  tracerouteOnFailure?: 'inherit' | 'on' | 'off' | (string & {});
+  failQuorum?: FailQuorum;
+  /** Check name (auto-generated from URL if not provided) */
+  name?: string;
+  /** URL-friendly identifier (auto-generated from URL if not provided) */
+  slug?: string;
+  /** Optional documentation about the check */
+  description?: string;
+  /** Check type (auto-inferred from URL if not provided). Built-in check types are enumerated. A deployment may also accept and return plugin check types, always `x-` prefixed (e.g. `x-gopher`, spec 2026-10-17-05): they are not listed because they depend on the server's plugin directory and on the ... */
+  type?:
+    | 'http'
+    | 'tcp'
+    | 'icmp'
+    | 'dns'
+    | 'heartbeat'
+    | 'email'
+    | 'domain'
+    | 'ssl'
+    | 'smtp'
+    | 'udp'
+    | 'ssh'
+    | 'pop3'
+    | 'imap'
+    | 'websocket'
+    | 'postgresql'
+    | 'ftp'
+    | 'sftp'
+    | 'js'
+    | 'mysql'
+    | 'redis'
+    | 'mongodb'
+    | 'mssql'
+    | 'oracle'
+    | 'clickhouse'
+    | 'grpc'
+    | 'kafka'
+    | 'mqtt'
+    | 'mqtt-listen'
+    | 'a2s'
+    | 'minecraft'
+    | 'rabbitmq'
+    | 'snmp'
+    | 'docker'
+    | 'systemd'
+    | 'host'
+    | 'browser'
+    | 'freebox_line'
+    | 'dnsbl'
+    | 'sip'
+    | 'kubernetes'
+    | 'ntp'
+    | 'rdp'
+    | 'vnc'
+    | 'socks5'
+    | 'prometheus'
+    | 'private-location'
+    | 'crawl'
+    | 'health'
+    | 'vendor-status'
+    | 'sleep'
+    | 'lan-scan'
+    | 'pterodactyl'
+    | (string & {});
+  /** Check-specific configuration (e.g., url, port, timeout). HTTP checks additionally accept `verifySsl` and `followRedirects` (both booleans, default true), `httpVersion` ("1.1", "2" or "3"), `capture_failure_response` and `reuseConnections` (booleans, default false) — see the Check schema above for ... */
+  config: Record<string, unknown>;
+  enabled?: boolean;
+  period?: string;
+  /** Explicit region slugs. A non-empty list pins the check to exactly these regions (placement `pinned`), as before. Omit to let the check be placed automatically. */
+  regions?: Array<string>;
+  /** `pinned` or `auto`. Omitted: an explicit `regions` list means pinned; otherwise the check is placed automatically (unless the organization's own `default_regions` names a private location, which keeps the pinned default). `auto` with a non-empty `regions` is rejected. */
+  placement?: 'pinned' | 'auto' | (string & {});
+  /** Automatic placement: how many regions run the check. Default 2, capped by the number of eligible regions and by the organization's checks-per-minute limit — the response carries a `PLACEMENT_REGION_COUNT_REDUCED` warning when it was reduced. Implies `auto`. */
+  regionCount?: number;
+  /** Automatic placement: restrict the candidates to these cloud region slugs (empty = any). Private (`@`) regions are refused. Implies `auto`. */
+  regionPool?: Array<string>;
+  /** Optional inter-region scheduling offset (e.g., "00:00:20"). Null (or omitted) uses the default of period ÷ region count. Must satisfy 0 <= regionSpread < period. */
+  regionSpread?: string | null;
+  /** Group to place this check in. */
+  checkGroupUid?: string;
+  /** Escalation policy to assign to this check. Omit or empty to inherit (group → org default → none). A zero-step policy makes the check explicitly silent. */
+  escalationPolicyUid?: string;
+  /** Key-value pairs for organizing checks */
+  labels?: Record<string, string>;
+  /** Flapping (adaptive recovery) window in seconds. Outages within this rolling window accumulate the recovery backoff. 0 = off. */
+  flappingWindowSeconds?: number;
+  /** Degraded detection, failure rule: fires when this many of the last `degradedFailuresWindow` countable probes failed. 0 = off. Omit to store no value at all, which means "use the default" and keeps the check tracking that default if it ever changes. Rejected with `VALIDATION_ERROR` when it exceeds ... */
+  degradedFailures?: number;
+  /** Window of the failure rule, counted in countable probes (not seconds). Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, the default of 5 otherwise); send both together ... */
+  degradedFailuresWindow?: number;
+  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this ... */
+  degradedSlow?: number;
+  /** Window of the slow rule, counted in countable probes. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, the default of 3 otherwise). */
+  degradedSlowWindow?: number;
+  /** Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point. */
+  slowThresholdMs?: number;
+  /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
+  degradedEnabled?: boolean;
+  /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false. Note that a timeout counts as healthy (reports up) on an inverted check. */
+  inverted?: boolean;
+  /** Each flap multiplies the required recovery time by this factor. 1 = off (constant recovery). */
+  flapBackoffFactor?: number;
+  /** Cap: required recovery never exceeds this multiple of the base recovery period (also hard-capped at 30 minutes). */
+  maxRecoveryMultiplier?: number;
+  /** The template, as `<org>/<slug>`, or the URL it was resolved from. Required unless `document` is given. */
+  template?: string;
+  /** Keep the check in sync with the template. Defaults to true for a template of the caller's organization, false otherwise. Refused for a template of an organization the caller does not belong to, and for a document. */
+  linked?: boolean;
+  /** The resolved document of a template from a URL or a pasted one. The check gets `solidping-template-source`: `<host>/<org>/<slug>` for a template served by another instance, the URL when it fits in 200 characters, its origin otherwise, `document` for a pasted one. */
+  document?: unknown;
+  /** The hash returned by the resolve; required with `document`. */
+  hash?: string;
   [key: string]: unknown;
 }
 
@@ -1472,6 +1823,7 @@ export interface CreateCheckRequest {
     | 'grpc'
     | 'kafka'
     | 'mqtt'
+    | 'mqtt-listen'
     | 'a2s'
     | 'minecraft'
     | 'rabbitmq'
@@ -1494,6 +1846,8 @@ export interface CreateCheckRequest {
     | 'health'
     | 'vendor-status'
     | 'sleep'
+    | 'lan-scan'
+    | 'pterodactyl'
     | (string & {});
   /** Check-specific configuration (e.g., url, port, timeout). HTTP checks additionally accept `verifySsl` and `followRedirects` (both booleans, default true), `httpVersion` ("1.1", "2" or "3"), `capture_failure_response` and `reuseConnections` (booleans, default false) — see the Check schema above for ... */
   config: Record<string, unknown>;
@@ -1529,6 +1883,8 @@ export interface CreateCheckRequest {
   slowThresholdMs?: number;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false. Note that a timeout counts as healthy (reports up) on an inverted check. */
+  inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off (constant recovery). */
   flapBackoffFactor?: number;
   /** Cap: required recovery never exceeds this multiple of the base recovery period (also hard-capped at 30 minutes). */
@@ -1641,6 +1997,16 @@ export interface CreateOrgRequest {
   [key: string]: unknown;
 }
 
+export interface CreatePrivateRegionRequest {
+  /** Lowercase letters, digits and hyphens. Cannot change later. */
+  slug: string;
+  /** Display name. Defaults to the slug. */
+  name?: string;
+  /** Defaults to 🏠. */
+  emoji?: string;
+  [key: string]: unknown;
+}
+
 export interface CreateReportScheduleRequest {
   name: string;
   frequency?: 'weekly' | 'monthly' | (string & {});
@@ -1711,6 +2077,8 @@ export interface CreateStatusPageRequest {
   autoPublishDelaySeconds?: number;
   /** Whether DEGRADED incidents auto-publish to this page. False everywhere by default: a page that announces outages has not thereby agreed to announce "7 of the last 60 probes failed, currently up". */
   publishDegraded?: boolean;
+  /** How often the public page refreshes itself, in seconds (default 30). 0 turns the automatic refresh off (TV mode keeps polling). Any other value than 0, 15, 30, 60 or 300 is a VALIDATION_ERROR. The page, summary and publications reads send a Cache-Control max-age of the interval, clamped to 15-60 s. */
+  refreshIntervalSeconds?: number;
   /** How many days ahead the public page announces a published maintenance window (default 7). 0 hides the upcoming block. Outside 0-90 is a VALIDATION_ERROR. */
   maintenanceUpcomingDays?: number;
   /** How many days back the public page lists a published maintenance window that already ended (default 7). 0 hides the past block. Outside 0-90 is a VALIDATION_ERROR. */
@@ -1793,6 +2161,8 @@ export interface CreateTeamRequest {
 export interface CreateTokenRequest {
   name: string;
   expiresAt?: string;
+  /** Empty for a full-access token (the owner's role). `mcp` or `mcp:read` for a token valid on the MCP endpoint only. `evidence:read`, alone, for a read-only evidence token: it reaches the evidence API only (403 EVIDENCE_TOKEN_FORBIDDEN elsewhere), only an org admin or owner may create one (403 ... */
+  scopes?: Array<'mcp' | 'mcp:read' | 'evidence:read' | (string & {})>;
   [key: string]: unknown;
 }
 
@@ -1897,8 +2267,14 @@ export interface DependencyWarning {
 export interface DeviceAuthorizationRequest {
   /** Label shown to the approving user on the consent page */
   clientName?: string;
-  /** Accepted for OAuth compatibility and ignored */
+  /** Ignored. In redirect mode, an informational name of the app (solidping-chrome): the redirect URI decides whether the app is a registered one. */
   clientId?: string;
+  /** Redirect mode (since v0.71): the redirect URI of a browser extension (https://<extension-id>.chromiumapp.org/, or https://<sha1>.extensions.allizom.org/ in Firefox) or a registered one, such as Home Assistant's (since v0.74). The approval sends a one-time code there, and the request is no longer ... */
+  redirectUri?: string;
+  /** PKCE S256 challenge (base64url, 43 characters) of the redirect mode */
+  codeChallenge?: string;
+  /** Redirect mode (since v0.74): sent back unchanged as the state parameter of the redirect URI. The user code when absent. */
+  state?: string;
   [key: string]: unknown;
 }
 
@@ -1912,6 +2288,8 @@ export interface DeviceAuthorizationResponse {
   expires_in: number;
   /** Minimum seconds between polls; polling faster earns slow_down */
   interval: number;
+  /** Redirect mode only (since v0.71): the redirect URI of the request, telling the client the server took the mode. */
+  redirect_uri?: string;
   [key: string]: unknown;
 }
 
@@ -1928,6 +2306,12 @@ export interface DeviceConsentInfo {
   requesterUserAgent?: string;
   /** IP of the caller of this endpoint, for a "different network" hint. */
   approverIp?: string;
+  /** True for a request of a first-party app (redirect mode): the decision answer carries redirectTo. */
+  redirectMode?: boolean;
+  /** Redirect mode: true when the redirect URI is a registered one, so clientName is the server's name for the app. Otherwise clientName is self-declared. */
+  redirectVerified?: boolean;
+  /** Redirect mode, unverified app: the ID of the browser extension that will receive the code. */
+  extensionId?: string;
   [key: string]: unknown;
 }
 
@@ -1936,11 +2320,15 @@ export interface DeviceConsentRequest {
   /** Slug of the organization the approved token is scoped to. Defaults to the approving session's organization when omitted. */
   org?: string;
   approve?: boolean;
+  /** Lifetime of the token in days, 0 for no expiration (since v0.74). 90 when omitted. */
+  expiresInDays?: number;
   [key: string]: unknown;
 }
 
 export interface DeviceConsentResponse {
   approved?: boolean;
+  /** Redirect mode only: where the consent page sends the browser, with the one-time code (or error=access_denied) and state. */
+  redirectTo?: string;
   [key: string]: unknown;
 }
 
@@ -1951,6 +2339,7 @@ export interface DeviceTokenError {
     | 'expired_token'
     | 'access_denied'
     | 'invalid_request'
+    | 'invalid_grant'
     | 'unsupported_grant_type'
     | (string & {});
   error_description?: string;
@@ -1958,9 +2347,13 @@ export interface DeviceTokenError {
 }
 
 export interface DeviceTokenRequest {
-  grant_type: 'urn:ietf:params:oauth:grant-type:device_code' | (string & {});
+  grant_type: 'urn:ietf:params:oauth:grant-type:device_code' | 'authorization_code' | (string & {});
   device_code: string;
   client_id?: string;
+  /** One-time code received on the redirect URI (grant_type authorization_code) */
+  code?: string;
+  /** PKCE verifier of the codeChallenge (grant_type authorization_code) */
+  code_verifier?: string;
   [key: string]: unknown;
 }
 
@@ -2009,49 +2402,48 @@ export interface DiscoveredCheck {
   metadata?: Record<string, unknown>;
   promotedToCheckUid?: string | null;
   discoveredAt?: string;
+  /** The check that listed the thing. Absent for a row found by a scan. */
+  sourceCheckUid?: string;
+  /** Stable key of the suggested check inside its group (docker, port:8080/tcp). With the group, the identity of the row whatever its state. */
+  itemKey?: string;
+  /** What promotion applies towards the source check. Absent for a row found by a scan. */
+  relation?: 'through' | 'depends' | 'autonomous' | (string & {});
+  state?: 'new' | 'promoted' | 'dismissed' | 'gone' | (string & {});
+  lastSeenAt?: string;
+  /** First complete listing that did not hold the thing. */
+  missingSince?: string;
+  /** Complete listings in a row that did not hold the thing. */
+  missedListings?: number;
+  /** Set on a promoted row whose thing missed `discovery.goneAfter` listings. */
+  goneAt?: string;
+  dismissedAt?: string;
+  /** Set on a promoted row whose check a listing created (`discovery.autoCreate`), and absent otherwise. */
+  automatic?: boolean;
   [key: string]: unknown;
 }
 
-/** A discovery scan job. Its UID is the scan UID. */
-export interface DiscoveryScan {
-  uid: string;
-  /** The underlying job type (e.g. network_discovery_plan, freebox_lan_discovery) */
-  type?: string;
-  status?: string;
-  config?: Record<string, unknown>;
-  scheduledAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  [key: string]: unknown;
-}
-
-/** Uniform progress view for any scan. Non-chunked scans report totalChunks=1. */
-export interface DiscoveryScanProgress {
-  totalChunks?: number;
-  completedChunks?: number;
-  failedChunks?: number;
-  runningChunks?: number;
-  pendingChunks?: number;
-  derivedStatus?: 'pending' | 'running' | 'success' | 'failed' | (string & {});
-  /** Distinct group_key count rolled up under the scan */
-  groupCount?: number;
-  /** Total suggested-check count rolled up under the scan */
-  checkCount?: number;
-  /** Private region an agent-run scan runs from */
-  region?: string;
-  /** Error code of the agent-run scan's latest failed chunk */
-  lastErrorCode?: string;
-  [key: string]: unknown;
-}
-
-/** A registered discovery type that can drive a scan. */
-export interface DiscoveryType {
-  /** User-facing discovery type id */
-  type?: string;
-  /** The discovery source rows from this type carry */
-  source?: string;
-  /** False when the server itself may not run this type (lan under an enforcing egress policy): a scan then needs a private region. */
-  serverAvailable?: boolean;
+export interface DiscoverySource {
+  check?: {
+    uid?: string;
+    slug?: string;
+    name?: string;
+    type?: string;
+    /** periodic lists once per period after an up result; manual lists only on Discover now, and never flags anything gone */
+    schedule?: 'periodic' | 'manual' | (string & {});
+    [key: string]: unknown;
+  };
+  regions?: Array<{
+    region?: string;
+    lastStartedAt?: string;
+    lastSucceededAt?: string;
+    /** Why the last attempt recorded nothing or only a part (no_capable_worker, list_failed, payload_rejected, inventory_full, check_quota_reached, quota_exceeded, discovery_disabled, discovery_not_allowed, egress_refused, FREEBOX_NOT_GRANTED), or agent_outdated when the listing went well but its agent is ... */
+    error?: string;
+    itemCount?: number;
+    complete?: boolean;
+    /** Rows by state (new, promoted, dismissed, gone) */
+    counts?: Record<string, number>;
+    [key: string]: unknown;
+  }>;
   [key: string]: unknown;
 }
 
@@ -2127,6 +2519,32 @@ export interface EmailSuppression {
 
 export interface EmailSuppressionListResponse {
   data?: Array<EmailSuppression>;
+  [key: string]: unknown;
+}
+
+export interface EncryptionStatus {
+  /** Whether a master key is configured. */
+  enabled: boolean;
+  /** The master keys this process loaded, the current one first. */
+  keys: Array<{
+    /** First 8 bytes, hex, of HMAC-SHA256(key, "solidping-kek-fingerprint-v1"). */
+    fingerprint: string;
+    current: boolean;
+    /** Data keys (one per organization plus the system one) wrapped by this key. */
+    dataKeys: number;
+    [key: string]: unknown;
+  }>;
+  /** Data keys that no loaded master key opens. */
+  unknownDataKeys: number;
+  rewrap: {
+    /** Some data key is not wrapped by the current key. */
+    pending: boolean;
+    /** A live direct-DB worker does not hold the current key yet, so the re-wrap waits. */
+    deferred: boolean;
+    /** Slugs of the workers that hold the re-wrap back. */
+    blockedBy: Array<string>;
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 }
 
@@ -2230,6 +2648,9 @@ export interface Error {
     | 'UNAUTHORIZED'
     | 'FORBIDDEN'
     | 'CONFLICT'
+    | 'TEMPLATE_CANNOT_RUN'
+    | 'TEMPLATE_HAS_LINKED_CHECKS'
+    | 'TEMPLATE_SHARING_DISABLED'
     | 'ORGANIZATION_NOT_FOUND'
     | 'USER_NOT_FOUND'
     | 'CHECK_NOT_FOUND'
@@ -2241,6 +2662,7 @@ export interface Error {
     | 'CHECK_HAS_ACTIVE_INCIDENTS'
     | 'INVITE_LOGIN_REQUIRED'
     | 'INVITE_EMAIL_MISMATCH'
+    | 'EVIDENCE_TOKEN_FORBIDDEN'
     | (string & {});
   /** Detailed error explanation */
   detail?: string;
@@ -2382,6 +2804,169 @@ export interface EventListResponse {
   [key: string]: unknown;
 }
 
+export interface EvidenceAvailabilityResponse {
+  data?: Array<{
+    uid?: string;
+    name?: string;
+    hasData?: boolean;
+    availabilityPercent?: number | null;
+    downAllPeriod?: boolean;
+    [key: string]: unknown;
+  }>;
+  slos?: Array<{
+    uid?: string;
+    name?: string;
+    hasData?: boolean;
+    attainmentPercent?: number | null;
+    targetPercent?: number;
+    state?: string;
+    budgetRemainingSeconds?: number;
+    [key: string]: unknown;
+  }>;
+  period?: EvidencePeriod;
+  generatedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface EvidenceChangeRow {
+  kind?: 'check_version' | 'maintenance_window' | (string & {});
+  time?: string;
+  end?: string | null;
+  checkUid?: string;
+  check?: string;
+  version?: number | null;
+  origin?: string;
+  status?: string;
+  actor?: string;
+  scope?: string;
+  title?: string;
+  [key: string]: unknown;
+}
+
+export interface EvidenceChangesResponse {
+  data?: Array<EvidenceChangeRow>;
+  period?: EvidencePeriod;
+  generatedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface EvidenceIncidentRow {
+  uid: string;
+  number?: number;
+  checkUid?: string;
+  check?: string;
+  severity?: string;
+  state?: 'active' | 'resolved' | (string & {});
+  openedAt?: string;
+  acknowledgedAt?: string | null;
+  acknowledgedBy?: string;
+  resolvedAt?: string | null;
+  resolvedBy?: string;
+  durationSeconds?: number | null;
+  timeToAcknowledgeSeconds?: number | null;
+  timeToResolveSeconds?: number | null;
+  hasPostmortem?: boolean;
+  [key: string]: unknown;
+}
+
+export interface EvidenceIncidentsResponse {
+  data?: Array<EvidenceIncidentRow>;
+  /** The whole period, whatever the page */
+  summary?: {
+    incidentCount?: number;
+    pagedCount?: number;
+    acknowledgedCount?: number;
+    ackRate?: number;
+    timeToAcknowledge?: IncidentInsightsDuration;
+    timeToResolve?: IncidentInsightsDuration;
+    byResolution?: Record<string, unknown>;
+    [key: string]: unknown;
+  };
+  pagination?: {
+    /** Cursor of the next page, absent on the last one */
+    cursor?: string;
+    size?: number;
+    [key: string]: unknown;
+  };
+  period?: EvidencePeriod;
+  generatedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface EvidenceIndex {
+  organization?: {
+    uid?: string;
+    slug?: string;
+    name?: string;
+    [key: string]: unknown;
+  };
+  resources?: Array<{
+    name?: string;
+    url?: string;
+    description?: string;
+    [key: string]: unknown;
+  }>;
+  auditRetention?: {
+    days?: number;
+    source?: string;
+    keptForever?: boolean;
+    horizon?: string | null;
+    [key: string]: unknown;
+  };
+  solidpingVersion?: string;
+  generatedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface EvidenceInventoryResponse {
+  data?: Array<EvidenceInventoryRow>;
+  generatedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface EvidenceInventoryRow {
+  uid: string;
+  name?: string;
+  type?: string;
+  /** Sanitized target, never the configuration */
+  target?: string;
+  intervalSeconds?: number;
+  regions?: Array<string>;
+  labels?: Array<{
+    key?: string;
+    value?: string;
+    [key: string]: unknown;
+  }>;
+  enabled?: boolean;
+  escalationPolicy?: string;
+  channels?: Array<string>;
+  /** Effective routing of an enabled check */
+  routing?: 'paged' | 'channel_only' | 'none' | (string & {});
+  policySource?: string;
+  [key: string]: unknown;
+}
+
+export interface EvidencePeriod {
+  from?: string;
+  to?: string;
+  timezone?: string;
+  [key: string]: unknown;
+}
+
+export interface EvidenceTokensResponse {
+  data?: Array<{
+    uid?: string;
+    name?: string;
+    ownerUid?: string;
+    ownerEmail?: string;
+    createdAt?: string;
+    lastUsedAt?: string | null;
+    expiresAt?: string | null;
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+}
+
 export interface ExportedDependency {
   /** Slug of the parent check this check depends on */
   parentSlug: string;
@@ -2448,8 +3033,10 @@ export interface GetOrgResultResponse {
   checkName?: string;
   /** Performance metrics (with=metrics). HTTP checks record the phase timings in milliseconds, each present only when that phase ran: dns_time_ms, connect_time_ms, tls_time_ms, ttfb_time_ms, download_time_ms (only when the body was read) and redirect_time_ms (only after a redirect). Phases describe the ... */
   metrics?: Record<string, unknown>;
-  /** Diagnostic output (with=output). Free-form and check-type specific. For passive checks (heartbeat, email), rows written by the scheduler rather than by an inbound signal carry `evaluation: true` plus `lastSignalAt` / `lastSignalResultUid`; see the "Two kinds of result rows" section of the Heartbeat ... */
+  /** Diagnostic output (with=output). Free-form and check-type specific. A rollup row (hour/day/month) carries the top-level keys whose value was the same in every result it covers, so a rollup of a single result carries that result's whole output; absent when nothing was common. For passive checks ... */
   output?: Record<string, unknown>;
+  /** One-line cause of a failed raw result (with=failureReason): the output error, else its message, else "HTTP <status_code>", else a status fallback (Timed out / Error / Down). Whitespace collapsed, capped at ~300 characters. Absent on rollup rows and non-failing rows; never includes the rest of the ... */
+  failureReason?: string;
   /** Availability percentage for aggregated periods, derived from successfulChecks / totalChecks × 100 (with=availabilityPct). */
   availabilityPct?: number;
   /** Rollup rows only (hour, day, month), a base field omitted when unknown. `true`: detail of this bucket was archived, so a raw list of its window can be read back; `false`: the bucket was compacted with archiving off. Absent on raw rows and on rows compacted before the field existed. A hint: a `true` ... */
@@ -2465,6 +3052,8 @@ export interface GetOrgResultResponse {
 export interface HandoffExchangeRequest {
   /** The single-use code from the /d/auth/complete redirect */
   code: string;
+  /** The PKCE verifier, required when the sign-in was started by a mobile app (`redirect_uri=/d/auth/app?client=...&challenge=...`). */
+  codeVerifier?: string;
   [key: string]: unknown;
 }
 
@@ -2828,6 +3417,135 @@ export interface JobsStatsResponse {
   [key: string]: unknown;
 }
 
+export interface KnowledgeContext {
+  /** The assembled Markdown, empty when nothing is written. Wrapped in a fence after a one-line preamble. */
+  markdown: string;
+  /** The size the text is cut to (32768). */
+  budgetBytes: number;
+  /** What was dropped to fit, in order (incidents, dependencies, older-notes, context-trimmed, notes). */
+  truncated: Array<string>;
+  sources: Array<KnowledgeSource>;
+  [key: string]: unknown;
+}
+
+export interface KnowledgeCreateRequest {
+  scopeType: 'org' | 'group' | 'check' | (string & {});
+  /** UID or slug of the group or check. Ignored for `org`. */
+  scopeUid?: string;
+  kind: 'context' | 'note' | 'runbook' | (string & {});
+  /** Required for a note and a runbook, refused for a context. */
+  title?: string;
+  body: string;
+  fields?: KnowledgeFields;
+  trigger?: KnowledgeTrigger;
+  [key: string]: unknown;
+}
+
+export interface KnowledgeEntry {
+  uid: string;
+  scopeType: 'org' | 'group' | 'check' | (string & {});
+  /** UID of the group or check. Absent for the organization. */
+  scopeUid?: string;
+  kind: 'context' | 'note' | 'runbook' | (string & {});
+  /** Title of a note or a runbook. Absent for a context. */
+  title?: string;
+  /** Markdown text. 16 KB for a context, 2 KB for a note, 32 KB for a runbook. */
+  body: string;
+  trigger?: KnowledgeTrigger;
+  fields?: KnowledgeFields;
+  status: 'active' | 'archived' | (string & {});
+  /** `agent`: written by an AI agent token. */
+  authorType: 'user' | 'agent' | (string & {});
+  authorUid?: string;
+  authorName?: string;
+  validatedAt?: string;
+  /** UID of the member who validated an agent's note. */
+  validatedBy?: string;
+  /** An agent's active note nobody validated yet. */
+  unverified?: boolean;
+  version: number;
+  /** Whether the caller may change the entry. */
+  canEdit: boolean;
+  createdAt: string;
+  updatedAt: string;
+  [key: string]: unknown;
+}
+
+/** Optional typed fields of a context. */
+export interface KnowledgeFields {
+  owner?: string;
+  /** How to reach it (SSH host, bastion, console). */
+  access?: string;
+  /** Where the logs are. */
+  logs?: string;
+  criticality?: 'low' | 'medium' | 'high' | 'critical' | (string & {});
+  [key: string]: unknown;
+}
+
+export interface KnowledgeListResponse {
+  data: Array<KnowledgeEntry>;
+  /** With a scope filter, whether the caller may write that scope. */
+  canEdit?: boolean;
+  /** With a scope filter the caller may not write, why. */
+  readOnlyReason?: string;
+  [key: string]: unknown;
+}
+
+export interface KnowledgeSource {
+  uid: string;
+  scopeType: 'org' | 'group' | 'check' | (string & {});
+  scopeUid?: string;
+  kind: 'context' | 'note' | (string & {});
+  title?: string;
+  [key: string]: unknown;
+}
+
+/** When a runbook applies. Each filled field must match; an empty trigger always applies. */
+export interface KnowledgeTrigger {
+  checkTypes?: Array<string>;
+  /** Words matched in the failure reason, case-insensitively. */
+  failureReasonContains?: Array<string>;
+  /** `key:value` labels the check must all carry. */
+  labels?: Array<string>;
+  on?: 'incident' | 'degraded' | 'any' | (string & {});
+  [key: string]: unknown;
+}
+
+export interface KnowledgeTriggerMatchResponse {
+  data: Array<{
+    uid: string;
+    name: string;
+    slug?: string;
+    type: string;
+    [key: string]: unknown;
+  }>;
+  /** Number of checks in the scope. */
+  total: number;
+  [key: string]: unknown;
+}
+
+export interface KnowledgeUpdateRequest {
+  title?: string;
+  body?: string;
+  fields?: KnowledgeFields;
+  trigger?: KnowledgeTrigger;
+  status?: 'active' | 'archived' | (string & {});
+  [key: string]: unknown;
+}
+
+export interface KnowledgeVersion {
+  version: number;
+  current: boolean;
+  title?: string;
+  body: string;
+  fields?: KnowledgeFields;
+  authorType: string;
+  authorUid?: string;
+  authorName?: string;
+  createdAt: string;
+  [key: string]: unknown;
+}
+
 export interface LabelSuggestion {
   value: string;
   count: number;
@@ -2911,6 +3629,8 @@ export interface LastSchedulingReview {
   regions?: Array<{
     /** Job region; empty for region-less jobs. */
     region?: string;
+    /** Slug of the organization of a private region; absent for a shared region. */
+    organization?: string;
     verdict?: 'add' | 'remove' | 'ok' | 'unknown' | (string & {});
     adviceCode?: SchedulingAdviceCode;
     advice?: string;
@@ -2925,6 +3645,8 @@ export interface LastSchedulingReviewResponse {
     regions?: Array<{
       /** Job region; empty for region-less jobs. */
       region?: string;
+      /** Slug of the organization of a private region; absent for a shared region. */
+      organization?: string;
       verdict?: 'add' | 'remove' | 'ok' | 'unknown' | (string & {});
       adviceCode?: SchedulingAdviceCode;
       advice?: string;
@@ -2964,6 +3686,26 @@ export interface LimitsResponse {
   [key: string]: unknown;
 }
 
+export interface LinkedCheck {
+  uid: string;
+  slug?: string;
+  name?: string;
+  /** The slug of the check's organization. */
+  organization?: string;
+  state?: 'upToDate' | 'behind' | (string & {});
+  [key: string]: unknown;
+}
+
+export interface LinkedChecksResponse {
+  template?: string;
+  /** The template's current hash. */
+  hash?: string;
+  data?: Array<LinkedCheck>;
+  /** Linked checks in organizations the caller is not a member of. */
+  hiddenCount?: number;
+  [key: string]: unknown;
+}
+
 /** Recipe of a sentence the server generated (an incident title, an auto-published status-page entry and its updates): a message key and the values it interpolates, so a client renders the sentence in its reader's language. The literal text next to it stays the fallback for an unknown key. Absent once ... */
 export interface LocalizedText {
   /** Message key, namespaced by producer: `incident.title.*` (`down`, `downUnnamed`, `degradedFailures`, `degradedFailuresAvailability`, `degradedSlow`, `sloFastBurn`, `sloSlowBurn`) or `publication.*` (status-page templates). */
@@ -2987,6 +3729,7 @@ export interface LocalizedText {
 export interface LoginRequest {
   /** Organization slug (optional, defaults to user's most recent org) */
   org?: string;
+  /** Email address or username. An email address always wins over a username when both match. */
   email: string;
   password: string;
   [key: string]: unknown;
@@ -3320,6 +4063,130 @@ export interface MessageResponse {
   [key: string]: unknown;
 }
 
+export interface MonitoringCoverageCheck {
+  checkUid: string;
+  name: string;
+  type: string;
+  routing: 'paged' | 'channel_only' | 'none' | (string & {});
+  policyUid?: string;
+  policyName?: string;
+  /** Where the effective policy comes from (same precedence as incidents); empty when none */
+  policySource: 'check' | 'group' | 'org_default' | '' | (string & {});
+  /** Names of the check's channels */
+  channels: Array<string>;
+  /** Why the check is not paged */
+  reason?: 'no_policy' | 'policy_reaches_nobody' | 'policy_reaches_no_person' | (string & {});
+  [key: string]: unknown;
+}
+
+export interface MonitoringCoverageDisabledCheck {
+  checkUid: string;
+  name: string;
+  /** Seconds disabled inside the period */
+  disabledSeconds: number;
+  currentlyDisabled: boolean;
+  historyTruncated: boolean;
+  /** The oldest kept version when `historyTruncated`; the time before it is not counted */
+  historyStartsAt?: string;
+  notes?: string;
+  intervals: Array<{
+    /** Clipped to the period start when the check was disabled earlier */
+    from: string;
+    /** Null when still disabled at the end of the period */
+    to: string | null;
+    /** Email of the author, or the change origin when there is no user */
+    disabledBy: string;
+    enabledBy: string;
+    startedBeforePeriod?: boolean;
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+}
+
+export interface MonitoringCoverageGap {
+  /** 1-based step number; 0 for a policy-wide gap */
+  step: number;
+  kind:
+    | 'no_steps'
+    | 'empty_step'
+    | 'user_gone'
+    | 'schedule_gone'
+    | 'schedule_empty'
+    | 'schedule_not_started'
+    | 'integration_off'
+    | 'severity_skips_people'
+    | (string & {});
+  detail: string;
+  [key: string]: unknown;
+}
+
+export interface MonitoringCoverageMember {
+  userUid: string;
+  email: string;
+  name?: string;
+  role: string;
+  coveredBy: 'org_default' | 'some_checks' | 'none' | (string & {});
+  channels: Array<MemberChannelCoverage>;
+  emailFallbackOnly: boolean;
+  /** No live escalation policy pages this member */
+  unreached: boolean;
+  /** Unreached, with a working personal channel besides email */
+  hasUnusedMethods: boolean;
+  [key: string]: unknown;
+}
+
+export interface MonitoringCoveragePeriod {
+  from: string;
+  to: string;
+  [key: string]: unknown;
+}
+
+export interface MonitoringCoveragePolicy {
+  policyUid: string;
+  name: string;
+  /** At least one step reaches a live member */
+  reachesPerson: boolean;
+  /** At least one step reaches a person or an enabled integration */
+  reachesAnyone: boolean;
+  gaps: Array<MonitoringCoverageGap>;
+  usedBy: {
+    checks: number;
+    groups: number;
+    orgDefault: boolean;
+    [key: string]: unknown;
+  };
+  unused: boolean;
+  [key: string]: unknown;
+}
+
+/** Without `section`, every list is present. `checks`, `policies` and `members` are a snapshot taken at `generatedAt`; `disabledChecks` covers `period`. */
+export interface MonitoringCoverageReport {
+  period: MonitoringCoveragePeriod;
+  generatedAt: string;
+  summary: MonitoringCoverageSummary;
+  checks?: Array<MonitoringCoverageCheck>;
+  policies?: Array<MonitoringCoveragePolicy>;
+  members?: Array<MonitoringCoverageMember>;
+  disabledChecks?: Array<MonitoringCoverageDisabledCheck>;
+  [key: string]: unknown;
+}
+
+export interface MonitoringCoverageSummary {
+  checks: number;
+  checksPaged: number;
+  checksChannelOnly: number;
+  /** Enabled checks whose incidents alert nobody (`routing` = `none`) */
+  checksUnrouted: number;
+  policies: number;
+  policiesWithGaps: number;
+  policiesReachingNobody: number;
+  members: number;
+  membersUnreached: number;
+  checksDisabledInPeriod: number;
+  disabledSecondsTotal: number;
+  [key: string]: unknown;
+}
+
 /** A single notification delivery audit row. */
 export interface Notification {
   uid: string;
@@ -3434,6 +4301,23 @@ export interface NotificationUser {
   [key: string]: unknown;
 }
 
+export interface OnboardingProgress {
+  /** The steps, in display order. */
+  steps: Array<OnboardingStep>;
+  /** How many steps are done. */
+  doneCount: number;
+  /** How many steps there are. */
+  totalCount: number;
+  [key: string]: unknown;
+}
+
+export interface OnboardingStep {
+  /** Step id (`check`, `alerts`, `report`, `statusPage`, `team`). An open list: ignore an id you do not know. */
+  id: string;
+  done: boolean;
+  [key: string]: unknown;
+}
+
 export interface OncallIcalFeedResponse {
   secret: string;
   url: string;
@@ -3499,6 +4383,33 @@ export interface OncallUserRef {
   uid: string;
   name: string;
   email: string;
+  [key: string]: unknown;
+}
+
+/** A deported agent. More fields (sealing, system, runtime) may be present. */
+export interface OrgAgent {
+  uid: string;
+  name: string;
+  region: string;
+  fingerprint?: string;
+  status: string;
+  version: string | null;
+  versionPinned: boolean;
+  versionSupported: boolean;
+  outdated: boolean;
+  minVersion: string;
+  online: boolean;
+  lastSeenAt?: string;
+  enrolledAt?: string;
+  revokedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface OrgDefaultRegions {
+  /** The organization's own default regions, empty when it inherits. */
+  regions: Array<string>;
+  /** The system default regions, else every cloud region. */
+  inherited: Array<string>;
   [key: string]: unknown;
 }
 
@@ -3610,8 +4521,10 @@ export interface OrgResult {
   checkName?: string;
   /** Performance metrics (with=metrics). HTTP checks record the phase timings in milliseconds, each present only when that phase ran: dns_time_ms, connect_time_ms, tls_time_ms, ttfb_time_ms, download_time_ms (only when the body was read) and redirect_time_ms (only after a redirect). Phases describe the ... */
   metrics?: Record<string, unknown>;
-  /** Diagnostic output (with=output). Free-form and check-type specific. For passive checks (heartbeat, email), rows written by the scheduler rather than by an inbound signal carry `evaluation: true` plus `lastSignalAt` / `lastSignalResultUid`; see the "Two kinds of result rows" section of the Heartbeat ... */
+  /** Diagnostic output (with=output). Free-form and check-type specific. A rollup row (hour/day/month) carries the top-level keys whose value was the same in every result it covers, so a rollup of a single result carries that result's whole output; absent when nothing was common. For passive checks ... */
   output?: Record<string, unknown>;
+  /** One-line cause of a failed raw result (with=failureReason): the output error, else its message, else "HTTP <status_code>", else a status fallback (Timed out / Error / Down). Whitespace collapsed, capped at ~300 characters. Absent on rollup rows and non-failing rows; never includes the rest of the ... */
+  failureReason?: string;
   /** Availability percentage for aggregated periods, derived from successfulChecks / totalChecks × 100 (with=availabilityPct). */
   availabilityPct?: number;
   /** Rollup rows only (hour, day, month), a base field omitted when unknown. `true`: detail of this bucket was archived, so a raw list of its window can be read back; `false`: the bucket was compacted with archiving off. Absent on raw rows and on rows compacted before the field existed. A hint: a `true` ... */
@@ -3643,6 +4556,20 @@ export interface OrgSettingsResponse {
   reminderIntervalSeconds: number;
   /** Origins allowed to frame this organization's public status pages, rendered into the page's `Content-Security-Policy: frame-ancestors` after `'self'`. Empty when only the SolidPing origin itself may frame them. See the security headers documentation. */
   statusPageAllowedEmbedOrigins: Array<string>;
+  /** Whether every member must have a second factor (an authenticator app or a passkey) to use the organization. A member without one gets 403 `TWO_FACTOR_REQUIRED` on the organization's endpoints until they set one up. True when the server-wide `auth.require_two_factor` switch enforces it. */
+  requireTwoFactor?: boolean;
+  /** True when the server-wide `auth.require_two_factor` switch (`SP_AUTH_REQUIRE_TWO_FACTOR`) enforces two-factor authentication in every organization: `requireTwoFactor` cannot be turned off. */
+  requireTwoFactorEnforcedByServer?: boolean;
+  /** How many members have no second factor: those the requirement blocks, or would block once turned on. */
+  membersWithoutTwoFactor?: number;
+  /** The effective audit log retention of the organization, in days. 0 when the server keeps every audit event for ever. */
+  auditRetentionDays?: number;
+  /** `organization` when an owner raised the retention, `server` when the server window applies. */
+  auditRetentionSource?: 'organization' | 'server' | (string & {});
+  /** The server window (`SP_AUDIT_RETENTION_DAYS`), 0 for ever. */
+  auditRetentionDefaultDays?: number;
+  /** The highest retention an owner may set (`SP_AUDIT_RETENTION_MAX_DAYS`, 1095 by default). Equal to the server window when nothing can be raised. */
+  auditRetentionMaxDays?: number;
   [key: string]: unknown;
 }
 
@@ -3673,6 +4600,13 @@ export interface PasskeyRegisterBeginRequest {
   [key: string]: unknown;
 }
 
+/** Past-incidents history section of a status page (the collapsed "Show past incidents" block). Replaced as a whole on update; null resets it. */
+export interface PastIncidentsSettings {
+  /** Hide that section on the public page. The public incidents endpoint, feeds and TV-mode resolved tiles keep answering. Default false. */
+  hidden?: boolean;
+  [key: string]: unknown;
+}
+
 export interface PerCheckDependenciesResponse {
   data?: {
     dependsOn?: Array<Dependency>;
@@ -3697,6 +4631,34 @@ export interface PeriodIncidents {
   [key: string]: unknown;
 }
 
+export interface PrivateRegion {
+  /** Identifier of the region in the organization. Checks target it as `@<slug>`. */
+  slug: string;
+  name: string;
+  emoji: string;
+  /** The fully-qualified region string stored on checks. */
+  region: string;
+  /** Active agents serving this region. */
+  agentCount: number;
+  /** Active agents seen within the liveness window. */
+  onlineAgentCount: number;
+  /** online (every active agent online), degraded (some), offline (none) or empty (no active agent). */
+  state: 'online' | 'degraded' | 'offline' | 'empty' | (string & {});
+  /** The check watching this region, when it has one. */
+  livenessMonitor?: {
+    uid?: string;
+    slug?: string;
+    enabled?: boolean;
+    status?: string;
+    [key: string]: unknown;
+  };
+  /** The organization turned the liveness monitor off (deleted or disabled it). */
+  livenessMonitorOff: boolean;
+  /** What the live agents of the region can do, e.g. `ipv6`. */
+  capabilities?: Record<string, 'yes' | 'no' | 'unknown' | (string & {})>;
+  [key: string]: unknown;
+}
+
 export interface PromoteChecksRequest {
   /** The discovered-check UIDs to promote (a group's UIDs promote the whole group) */
   uids: Array<string>;
@@ -3707,6 +4669,14 @@ export interface PromoteChecksRequest {
     period?: string;
     [key: string]: unknown;
   };
+  /** Per row uid, the relation to apply instead of the row's own. Only "autonomous" over a "depends" row. */
+  relations?: Record<string, 'autonomous' | (string & {})>;
+  [key: string]: unknown;
+}
+
+export interface PropagateTemplateRequest {
+  /** The checks to update. Default: every check whose action is `update`. A `needsReview` check is updated only when listed. */
+  checkUids?: Array<string>;
   [key: string]: unknown;
 }
 
@@ -3892,6 +4862,13 @@ export interface PublishIncidentRequest {
   [key: string]: unknown;
 }
 
+/** Recent updates timeline of a status page (including its "Show older updates" control). Replaced as a whole on update; null resets it. */
+export interface RecentUpdatesSettings {
+  /** Hide the timeline on the public page and omit recentUpdates from the public payload (even with include=updates). RSS/Atom feeds and subscriber digests keep delivering updates. Default false. */
+  hidden?: boolean;
+  [key: string]: unknown;
+}
+
 export interface RefreshRequest {
   refreshToken: string;
   [key: string]: unknown;
@@ -3959,6 +4936,8 @@ export interface RegionHealthRow {
   declared: boolean;
   /** Cloud region: non-deleted workers within the liveness window whose announced region has this slug as a prefix. Private region: the org's active agents bound to exactly this slug and seen within the liveness window. */
   liveWorkers: number;
+  /** Subset of `liveWorkers` seen within the base liveness window (5 minutes), whatever idle window they declared. The difference is workers asleep within their declared `maxIdleSeconds` (a dozing phone agent): the region is not dark, but nothing runs its jobs until one wakes up. */
+  awakeWorkers: number;
   /** Cloud region: max `lastActiveAt` across every matching worker, including soft-deleted ones. Private region: max `lastSeenAt` across the org's agents bound to the slug, including revoked ones. Dates when the region went dark. */
   lastWorkerSeenAt: string | null;
   /** Distinct, non-deleted checks whose `regions` array names this slug (for a private region, only the owning org's checks). */
@@ -4277,6 +5256,14 @@ export interface SLOWindow {
   [key: string]: unknown;
 }
 
+/** Optional overrides of the template. Default name `<name> (template)`, default slug `<slug>-template`. */
+export interface SaveAsTemplateRequest {
+  name?: string;
+  slug?: string;
+  description?: string;
+  [key: string]: unknown;
+}
+
 /** The advice of a region as a code, for a client to word it. */
 export type SchedulingAdviceCode =
   | 'no_worker'
@@ -4298,13 +5285,21 @@ export interface SchedulingLoadStats {
 }
 
 export interface SchedulingRegionSizing {
+  /** Unique key of the row: the region, followed by "#" and the organization UID for a private region. */
+  key?: string;
   /** Job region; empty for region-less jobs. */
   region?: string;
+  /** Organization of a private region; absent for a shared region. */
+  organizationUid?: string;
+  /** Slug of the organization of a private region; absent for a shared region. */
+  organization?: string;
   workers?: number;
   capacity?: number;
   fastLaneReserved?: number;
   avgBusy?: number;
   peakBusy?: number;
+  /** Busiest second of the slow-lane checks alone, which may not use the fastLaneReserved runners. */
+  slowPeakBusy?: number;
   delayP95Ms?: number;
   verdict?: 'add' | 'remove' | 'ok' | 'unknown' | (string & {});
   recommendedCapacity?: number;
@@ -4447,13 +5442,30 @@ export interface SeverityListResponse {
   [key: string]: unknown;
 }
 
-export interface StartDiscoveryScanRequest {
-  /** A registered discovery type (see /discovery/types) */
-  type: string;
-  /** lan only. A private region of the organization (@slug) whose agents run the scan instead of the server. */
-  region?: string;
-  /** Type-specific parameters. LAN -> {cidrs, ports?, concurrency?, timeout?}; Freebox -> {channelUid}; Container -> {hosts, timeout?}; Kubernetes -> {clusterUid, namespaces?, timeout?}. */
-  parameters?: Record<string, unknown>;
+export interface SigningKeyRotateResponse {
+  /** The new active key of each rotated ring. */
+  rotated: Array<{
+    type: 'session' | 'link' | (string & {});
+    /** The id of the new active key. */
+    kid: string;
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+}
+
+export interface SigningKeysResponse {
+  keys: Array<{
+    kid: string;
+    /** session signs session tokens; link signs the links sent in mails and messages and the signed file URLs. */
+    type: 'session' | 'link' | (string & {});
+    /** imported_env for the secret a v0.73.0 to v0.76.x release imported from SP_AUTH_JWT_SECRET (or the one an older version stored), which only verifies, until it expires. Absent for a key the server generated. */
+    source?: 'imported_env' | (string & {});
+    active: boolean;
+    createdAt: string;
+    retiredAt?: string;
+    verifyUntil?: string;
+    [key: string]: unknown;
+  }>;
   [key: string]: unknown;
 }
 
@@ -4507,6 +5519,8 @@ export interface StatusPage {
   autoPublishDelaySeconds?: number;
   /** Whether DEGRADED incidents auto-publish to this page. False everywhere by default: a page that announces outages has not thereby agreed to announce "7 of the last 60 probes failed, currently up". */
   publishDegraded?: boolean;
+  /** How often the public page refreshes itself, in seconds (default 30). 0 turns the automatic refresh off (TV mode keeps polling). Any other value than 0, 15, 30, 60 or 300 is a VALIDATION_ERROR. The page, summary and publications reads send a Cache-Control max-age of the interval, clamped to 15-60 s. */
+  refreshIntervalSeconds?: number;
   /** How many days ahead the public page announces a published maintenance window (default 7). 0 hides the upcoming block. Outside 0-90 is a VALIDATION_ERROR. */
   maintenanceUpcomingDays?: number;
   /** How many days back the public page lists a published maintenance window that already ended (default 7). 0 hides the past block. Outside 0-90 is a VALIDATION_ERROR. */
@@ -4702,6 +5716,8 @@ export interface StatusPageSettings {
   availability?: AvailabilitySettings;
   theme?: ThemeSettings;
   subscriptions?: SubscriptionsSettings;
+  recentUpdates?: RecentUpdatesSettings;
+  pastIncidents?: PastIncidentsSettings;
   [key: string]: unknown;
 }
 
@@ -4921,6 +5937,45 @@ export interface SystemParameterListResponse {
   [key: string]: unknown;
 }
 
+export interface SystemRegionConfig {
+  regions: Array<{
+    slug: string;
+    emoji?: string;
+    name?: string;
+    [key: string]: unknown;
+  }>;
+  defaultRegions: Array<string>;
+  /** SP_REGIONS is set and rewrites the list at every boot. */
+  managedByEnv?: boolean;
+  [key: string]: unknown;
+}
+
+export interface SystemWorker {
+  uid: string;
+  kind: 'builtin' | 'system-agent' | 'org-agent' | (string & {});
+  /** Owning organization slug, org agents only */
+  org?: string;
+  name: string;
+  slug: string;
+  region: string;
+  version: string | null;
+  versionPinned: boolean;
+  imageVersion?: string;
+  versionSupported: boolean;
+  outdated: boolean;
+  minVersion: string;
+  lastSeenAt?: string;
+  online: boolean;
+  /** The agent behind the row, agent kinds only */
+  agentUid?: string;
+  /** Where the agent runs (kubernetes, docker, podman, binary), agents only */
+  runtime?: string | null;
+  selfUpdated?: boolean;
+  /** The host the agent reports it runs on, agents only */
+  system?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
 /** A named list of members of the organization, linked to entities with a right (spec 2026-12-08-03). */
 export interface Team {
   uid: string;
@@ -4973,6 +6028,91 @@ export interface TelegramLinkResponse {
   [key: string]: unknown;
 }
 
+export interface TemplateChange {
+  path?: string;
+  /** JSON of the check's value, "" when absent; secret references masked. */
+  from?: string;
+  to?: string;
+  [key: string]: unknown;
+}
+
+export interface TemplateConflict {
+  path?: string;
+  /** The check's value, kept. */
+  ours?: string;
+  /** The template's value. */
+  theirs?: string;
+  [key: string]: unknown;
+}
+
+/** An export document (version 2) holding one check, plus a `template` object. */
+export interface TemplateDocument {
+  version?: number;
+  checks?: Array<Record<string, unknown>>;
+  template?: TemplateDocumentMeta;
+  [key: string]: unknown;
+}
+
+export interface TemplateDocumentMeta {
+  ref?: string;
+  /** The TemplateHash of the template's type, config and period. */
+  hash: string;
+  name?: string;
+  description?: string;
+  /** Set on the entries of the public list. */
+  type?: string;
+  expectedSecrets?: Array<string>;
+  updatedAt?: string;
+  [key: string]: unknown;
+}
+
+/** Set on a check template: a read-only projection of its `solidping-template` label. */
+export interface TemplateInfo {
+  visibility?: string;
+  /** The secrets a check made from the template has to provide: a declared secret field (`password`) or an entry of a map secret (`secrets.PASSWORD`). */
+  expectedSecrets?: Array<string>;
+  [key: string]: unknown;
+}
+
+export interface TemplatePropagationEntry {
+  uid: string;
+  slug?: string;
+  name?: string;
+  organization?: string;
+  state?: 'upToDate' | 'behind' | (string & {});
+  /** Plan: `update`, `none` (up to date), `needsReview`, `skipped`. After an apply: `updated`, `failed`, or the plan's action for a check left alone. */
+  action?: 'update' | 'none' | 'needsReview' | 'skipped' | 'updated' | 'failed' | (string & {});
+  reason?: 'noAccess' | 'notSelected' | 'baseNotFound' | (string & {});
+  changes?: Array<TemplateChange>;
+  conflicts?: Array<TemplateConflict>;
+  /** The validation message of a `failed` check. */
+  error?: string;
+  [key: string]: unknown;
+}
+
+export interface TemplatePropagationResult {
+  template?: string;
+  hash?: string;
+  dryRun?: boolean;
+  checks?: Array<TemplatePropagationEntry>;
+  /** Linked checks in organizations the caller is not a member of, skipped. */
+  hiddenCount?: number;
+  updated?: number;
+  failed?: number;
+  [key: string]: unknown;
+}
+
+/** Set on a check made from a template: a read-only projection of its reserved template labels. */
+export interface TemplateSourceInfo {
+  kind?: 'linked' | 'source' | (string & {});
+  ref?: string;
+  /** The template hash at creation (64 hex characters). */
+  hash?: string;
+  /** On a linked check read alone: `upToDate`, `behind` the template, or `orphan` when the template no longer exists. */
+  state?: 'upToDate' | 'behind' | 'orphan' | (string & {});
+  [key: string]: unknown;
+}
+
 export interface TestEmailRequest {
   /** Destination email address for the test message. */
   recipient: string;
@@ -5021,6 +6161,8 @@ export interface Token {
   createdAt?: string;
   lastUsedAt?: string;
   expiresAt?: string;
+  /** Scopes of a PAT, absent on a full-access token */
+  scopes?: Array<string>;
   [key: string]: unknown;
 }
 
@@ -5071,7 +6213,7 @@ export interface TranslationEntry {
   [key: string]: unknown;
 }
 
-/** Hand-written text in other languages, keyed by UI language code (`en`, `fr`, `de`, `es`). The literal `title` / `bodyMarkdown` stay the status page's own language, so the page's language is rejected as a key. An entry is complete or absent: an empty `title` is a VALIDATION_ERROR, and on a status ... */
+/** Hand-written text in other languages, keyed by UI language code (`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `pt-BR`, `pt-PT`). The literal `title` / `bodyMarkdown` stay the status page's own language, so the page's language is rejected as a key. An entry is complete or absent: an ... */
 export type Translations = Record<string, TranslationEntry>;
 
 export interface UpdateChannelRequest {
@@ -5079,6 +6221,7 @@ export interface UpdateChannelRequest {
   enabled?: boolean;
   isDefault?: boolean;
   settings?: Record<string, unknown>;
+  auditStream?: AuditStreamRequest;
   [key: string]: unknown;
 }
 
@@ -5105,7 +6248,10 @@ export interface UpdateCheckRequest {
   /** Optional documentation about the check */
   description?: string;
   config?: Record<string, unknown>;
+  /** Enabling a sample the server paused (`sampleState: unavailable`) sets it back to `pending` for a new 10-minute grace period. */
   enabled?: boolean;
+  /** `false` keeps a first-boot sample: it becomes an ordinary check (no-op on a check that is not a sample). `true` is a `VALIDATION_ERROR` on field `sample`: a check cannot be turned into a sample. Changing the stored config of a sample has the same effect as `false`; a rename does not. */
+  sample?: boolean;
   /** Close the check's open incidents (outage and degraded) in the same request, with resolution type `check_disabled`, so they do not stay open on a check that no longer runs. Only valid together with `enabled: false`; otherwise a `VALIDATION_ERROR`. Defaults to false: incidents stay open. */
   resolveOpenIncidents?: boolean;
   period?: string;
@@ -5139,6 +6285,8 @@ export interface UpdateCheckRequest {
   slowThresholdMs?: number;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. Omit to leave unchanged. */
   degradedEnabled?: boolean;
+  /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies from the next saved result; existing history keeps its meaning. Omit to leave unchanged. */
+  inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off. Omit to leave unchanged. */
   flapBackoffFactor?: number;
   /** Cap on the adaptive recovery period (multiple of the base recovery period). Omit to leave unchanged. */
@@ -5239,19 +6387,29 @@ export interface UpdateOrgSettingsRequest {
   reminderIntervalSeconds?: number;
   /** Replaces the list of origins allowed to frame this organization's public status pages. Each entry must be a scheme and host (`https://intranet.acme.com`, optionally with a port, or a leading `*.` wildcard label such as `https://*.acme.com`); paths, queries, a bare `*`, CSP keywords, whitespace and ... */
   statusPageAllowedEmbedOrigins?: Array<string>;
+  /** Turns the organization's two-factor requirement on or off. Turning it on is refused with 409 `TWO_FACTOR_REQUIRED_FOR_ACTOR` when the caller has no second factor themselves, and emails every member who has none. Turning it off is refused with 409 `TWO_FACTOR_ENFORCED_BY_SERVER` while the ... */
+  requireTwoFactor?: boolean;
+  /** Owners only: keeps the organization's audit events longer than the server window. 0 removes the organization value (back to the server window); otherwise above the server window and at most the server maximum, else 400 `VALIDATION_ERROR` naming the allowed range. A request carrying it from an admin ... */
+  auditRetentionDays?: number;
   [key: string]: unknown;
 }
 
 /** Partial update. An absent field is left alone; an empty string clears it. */
 export interface UpdatePreferencesRequest {
-  /** en, fr, de, es or zh. A full BCP 47 tag (fr-FR) is stored as its language. */
+  /** en, fr, de, es, zh, ru, pl, ja, ko, it, pt-BR or pt-PT. A full BCP 47 tag (fr-FR) is stored as its language; Portuguese has two variants and a bare pt (or pt-AO) resolves to pt-PT. */
   locale?: string;
   /** IANA zone name. */
   timezone?: string;
   /** 24h, 7d or 30d. Any other value is refused with 400 VALIDATION_ERROR. */
   dashboardWindow?: string;
-  /** 10, 25, 50 or 100; 0 resets to the default. Any other value is refused with 400 VALIDATION_ERROR. */
+  /** Deprecated: no longer used by the dashboard. Still accepted: 10, 25, 50 or 100; 0 resets to the default. Any other value is refused with 400 VALIDATION_ERROR. */
   glanceRows?: number;
+  [key: string]: unknown;
+}
+
+export interface UpdatePrivateRegionRequest {
+  name?: string;
+  emoji?: string;
   [key: string]: unknown;
 }
 
@@ -5262,6 +6420,8 @@ export interface UpdateProfileRequest {
   email?: string;
   /** The account's current password, required to change the email. */
   currentPassword?: string;
+  /** New sign-in username: 3 to 32 characters among a-z, 0-9, dot, underscore and hyphen, starting and ending with a letter or a digit. Trimmed and lowercased. Absent or null leaves it alone, an empty string clears it. */
+  username?: string | null;
   preferences?: UpdatePreferencesRequest;
   [key: string]: unknown;
 }
@@ -5336,6 +6496,8 @@ export interface UpdateStatusPageRequest {
   autoPublishDelaySeconds?: number;
   /** Whether DEGRADED incidents auto-publish to this page. False everywhere by default: a page that announces outages has not thereby agreed to announce "7 of the last 60 probes failed, currently up". */
   publishDegraded?: boolean;
+  /** How often the public page refreshes itself, in seconds (default 30). 0 turns the automatic refresh off (TV mode keeps polling). Any other value than 0, 15, 30, 60 or 300 is a VALIDATION_ERROR. The page, summary and publications reads send a Cache-Control max-age of the interval, clamped to 15-60 s. */
+  refreshIntervalSeconds?: number;
   /** How many days ahead the public page announces a published maintenance window (default 7). 0 hides the upcoming block. Outside 0-90 is a VALIDATION_ERROR. */
   maintenanceUpcomingDays?: number;
   /** How many days back the public page lists a published maintenance window that already ended (default 7). 0 hides the past block. Outside 0-90 is a VALIDATION_ERROR. */
@@ -5420,6 +6582,8 @@ export interface UpdateTeamRequest {
 export interface UpsertCheckRequest {
   /** Re-notify the check's channels every this many seconds while an incident stays open and unacknowledged (`incident.reminder`). `null` inherits the organization default, `0` turns reminders off, otherwise 900 to 86400 (15 minutes to 24 hours). Any other value is a `VALIDATION_ERROR`. Sent explicitly ... */
   reminderIntervalSeconds?: number | null;
+  /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false on create; on update the flip applies from the next saved result. Omit to leave unchanged. Note that a timeout counts as healthy ... */
+  inverted?: boolean;
   /** Per-check path-trace policy (see the Check schema). Sent explicitly by import/apply so a manifest that says `inherit` moves a check back off an explicit override rather than leaving it. */
   tracerouteOnFailure?: 'inherit' | 'on' | 'off' | (string & {});
   failQuorum?: FailQuorum;
@@ -5456,6 +6620,7 @@ export interface UpsertCheckRequest {
     | 'grpc'
     | 'kafka'
     | 'mqtt'
+    | 'mqtt-listen'
     | 'a2s'
     | 'minecraft'
     | 'rabbitmq'
@@ -5478,6 +6643,8 @@ export interface UpsertCheckRequest {
     | 'health'
     | 'vendor-status'
     | 'sleep'
+    | 'lan-scan'
+    | 'pterodactyl'
     | (string & {});
   /** Check-specific configuration. HTTP checks additionally accept `verifySsl` and `followRedirects` (both booleans, default true), `httpVersion` ("1.1", "2" or "3"), `capture_failure_response` and `reuseConnections` (booleans, default false) — see the Check schema above for details. */
   config: Record<string, unknown>;
@@ -5518,12 +6685,25 @@ export interface UsageResponse {
 /** What the user picked: the language and timezone of their emails, and dashboard settings that follow them across browsers. Present on /auth/me and every login response, `{}` when nothing is set (emails then use English and UTC, the dashboard its defaults). */
 export interface UserPreferences {
   /** Language of the user's emails. Omitted when not set. */
-  locale?: 'en' | 'fr' | 'de' | 'es' | 'zh' | (string & {});
+  locale?:
+    | 'en'
+    | 'fr'
+    | 'de'
+    | 'es'
+    | 'zh'
+    | 'ru'
+    | 'pl'
+    | 'ja'
+    | 'ko'
+    | 'it'
+    | 'pt-BR'
+    | 'pt-PT'
+    | (string & {});
   /** IANA zone name (e.g. Europe/Paris) dates are shown in. Omitted when not set. */
   timezone?: string;
   /** Trailing window of the dashboard's availability figures. Omitted when not set, which means 24h. */
   dashboardWindow?: '24h' | '7d' | '30d' | (string & {});
-  /** Number of checks the dashboard's "Checks at a glance" card shows. Omitted when not set, which means 10. */
+  /** Deprecated: no longer used by the dashboard, which now lists every check. Still stored and returned. Number of checks the former "Checks at a glance" card showed. Omitted when not set. */
   glanceRows?: 10 | 25 | 50 | 100 | (number & {});
   [key: string]: unknown;
 }
@@ -5531,6 +6711,8 @@ export interface UserPreferences {
 export interface UserSummary {
   uid: string;
   email?: string;
+  /** Optional sign-in name, accepted instead of the email. Omitted when unset. */
+  username?: string;
   name?: string;
   avatarUrl?: string;
   role?: 'owner' | 'admin' | 'user' | 'viewer' | (string & {});
@@ -5538,6 +6720,10 @@ export interface UserSummary {
   mustChangePassword?: boolean;
   /** True while mustChangePassword is true and the account still signs in with the published default admin address. The forced password screen then also offers to set a real email through the `email` field of POST /auth/change-password. Omitted when false. */
   mustChangeEmail?: boolean;
+  /** True when the organization of this session requires two-factor authentication and the account has no second factor yet. The session reaches only GET /auth/me, POST /auth/logout, the TOTP setup and passkey registration endpoints, POST /auth/change-password and POST /auth/switch-org; the ... */
+  twoFactorEnrollmentRequired?: boolean;
+  /** True when the organization of this session requires two-factor authentication, the account's only second factor is a passkey, and the session was opened without it (a password, LDAP or identity provider sign-in). The organization's endpoints answer 403 with code TWO_FACTOR_STEP_UP_REQUIRED until ... */
+  twoFactorStepUpRequired?: boolean;
   preferences?: UserPreferences;
   [key: string]: unknown;
 }

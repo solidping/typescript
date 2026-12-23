@@ -9,6 +9,9 @@ import type {
   AICheckContract,
   AICheckGenerated,
   AcceptInviteRequest,
+  AccessReviewLast,
+  AccessReviewResponse,
+  AccessReviewRow,
   ActivationFunnelResponse,
   ActivationFunnelRow,
   AddMemberContactRequest,
@@ -26,9 +29,16 @@ import type {
   AdminUpdateUserResponse,
   AdminUserRow,
   AdminUsersListResponse,
+  AgentToken,
+  AgentTokenCreated,
+  AgentTokenList,
+  AppSignInDecisionRequest,
+  AppSignInDecisionResponse,
+  AppSignInResponse,
   AppendPublicationUpdateRequest,
   ApplyResult,
   ApproveMembershipRequestRequest,
+  AuditStreamStatus,
   AuthProvider,
   AuthProvidersResponse,
   AvailabilityBucket,
@@ -77,6 +87,7 @@ import type {
   CrawlReport,
   CrawlReportListResponse,
   CreateChannelRequest,
+  CreateCheckFromTemplateRequest,
   CreateCheckGroupRequest,
   CreateCheckRequest,
   CreateDependencyRequest,
@@ -89,6 +100,7 @@ import type {
   CreateOncallOverrideRequest,
   CreateOncallScheduleRequest,
   CreateOrgRequest,
+  CreatePrivateRegionRequest,
   CreateReportScheduleRequest,
   CreateSLORequest,
   CreateSeverityRequest,
@@ -114,15 +126,14 @@ import type {
   DiscordLinkRequest,
   DiscordLinkResponse,
   DiscoveredCheck,
-  DiscoveryScan,
-  DiscoveryScanProgress,
-  DiscoveryType,
+  DiscoverySource,
   EmailInboxConfigResponse,
   EmailInboxStatusResponse,
   EmailInboxSyncResponse,
   EmailInboxTestResponse,
   EmailSuppression,
   EmailSuppressionListResponse,
+  EncryptionStatus,
   EntitlementsAudit,
   EntitlementsAuditListResponse,
   EntitlementsResponse,
@@ -134,6 +145,15 @@ import type {
   EventFeedListResponse,
   EventFeedSecretResponse,
   EventListResponse,
+  EvidenceAvailabilityResponse,
+  EvidenceChangeRow,
+  EvidenceChangesResponse,
+  EvidenceIncidentRow,
+  EvidenceIncidentsResponse,
+  EvidenceIndex,
+  EvidenceInventoryResponse,
+  EvidenceInventoryRow,
+  EvidenceTokensResponse,
   FileListResponse,
   FileResponse,
   GetOrgResultResponse,
@@ -162,11 +182,21 @@ import type {
   JobListResponse,
   JobResponse,
   JobsStatsResponse,
+  KnowledgeContext,
+  KnowledgeCreateRequest,
+  KnowledgeEntry,
+  KnowledgeListResponse,
+  KnowledgeTrigger,
+  KnowledgeTriggerMatchResponse,
+  KnowledgeUpdateRequest,
+  KnowledgeVersion,
   LabelSuggestion,
   LabelSuggestionListResponse,
   LaneLoadResponse,
   LastSchedulingReviewResponse,
   LimitsResponse,
+  LinkedCheck,
+  LinkedChecksResponse,
   LoginRequest,
   LoginResponse,
   LogoutRequest,
@@ -186,11 +216,13 @@ import type {
   MembershipRequestSummary,
   MemorySnapshotResponse,
   MessageResponse,
+  MonitoringCoverageReport,
   Notification,
   NotificationDetail,
   NotificationListResponse,
   NotificationRoute,
   NotificationRouteListResponse,
+  OnboardingProgress,
   OncallIcalFeedResponse,
   OncallOverride,
   OncallOverrideListResponse,
@@ -198,6 +230,8 @@ import type {
   OncallPreviewSlot,
   OncallSchedule,
   OncallScheduleListResponse,
+  OrgAgent,
+  OrgDefaultRegions,
   OrgDependencyGraphResponse,
   OrgLogoResponse,
   OrgParameter,
@@ -210,7 +244,9 @@ import type {
   OrgSettingsResponse,
   PasskeyRegisterBeginRequest,
   PerCheckDependenciesResponse,
+  PrivateRegion,
   PromoteChecksRequest,
+  PropagateTemplateRequest,
   PublicConfigResponse,
   PublicIncident,
   PublicIncidentListResponse,
@@ -240,6 +276,7 @@ import type {
   SLOListResponse,
   SLOStatusResponse,
   SLOStatusRow,
+  SaveAsTemplateRequest,
   SchedulingReviewResponse,
   SetCheckChannelsRequest,
   SetEntitlementsRequest,
@@ -252,7 +289,8 @@ import type {
   Setup2FAResponse,
   Severity,
   SeverityListResponse,
-  StartDiscoveryScanRequest,
+  SigningKeyRotateResponse,
+  SigningKeysResponse,
   StatusPage,
   StatusPageEndpointSubscriber,
   StatusPageListResponse,
@@ -274,10 +312,15 @@ import type {
   SwitchOrgRequest,
   SystemParameter,
   SystemParameterListResponse,
+  SystemRegionConfig,
+  SystemWorker,
   Team,
   TeamListResponse,
   TelegramLinkRequest,
   TelegramLinkResponse,
+  TemplateDocument,
+  TemplateDocumentMeta,
+  TemplatePropagationResult,
   TestEmailRequest,
   TestEmailResponse,
   Token,
@@ -296,6 +339,7 @@ import type {
   UpdateOncallScheduleRequest,
   UpdateOrgProfileRequest,
   UpdateOrgSettingsRequest,
+  UpdatePrivateRegionRequest,
   UpdateProfileRequest,
   UpdateReportScheduleRequest,
   UpdateSLOAlertPolicyRequest,
@@ -416,6 +460,12 @@ export const OPERATIONS = {
     pathParams: [],
     queryParams: [],
   },
+  beginPasskeyStepUp: {
+    method: 'POST',
+    path: '/api/v1/auth/passkeys/step-up/begin',
+    pathParams: [],
+    queryParams: [],
+  },
   bulkCreateStatusPageResources: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/status-pages/{statusPageUid}/sections/{sectionUid}/resources/bulk',
@@ -434,16 +484,16 @@ export const OPERATIONS = {
     pathParams: ['org'],
     queryParams: [],
   },
+  cancelAppSignIn: {
+    method: 'POST',
+    path: '/api/v1/auth/app-sign-in/cancel',
+    pathParams: [],
+    queryParams: [],
+  },
   cancelCheckRun: {
     method: 'DELETE',
     path: '/api/v1/orgs/{org}/checks/{checkUid}/run',
     pathParams: ['org', 'checkUid'],
-    queryParams: [],
-  },
-  cancelDiscoveryScan: {
-    method: 'POST',
-    path: '/api/v1/orgs/{org}/discovery/scans/{jobUid}/cancel',
-    pathParams: ['org', 'jobUid'],
     queryParams: [],
   },
   cancelJob: {
@@ -482,7 +532,19 @@ export const OPERATIONS = {
     pathParams: ['org', 'checkUid'],
     queryParams: [],
   },
+  completeAccessReview: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/access-review/complete',
+    pathParams: ['org'],
+    queryParams: [],
+  },
   confirm2FA: { method: 'POST', path: '/api/v1/auth/2fa/confirm', pathParams: [], queryParams: [] },
+  confirmAppSignIn: {
+    method: 'POST',
+    path: '/api/v1/auth/app-sign-in/confirm',
+    pathParams: [],
+    queryParams: [],
+  },
   confirmMyNotificationContact: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/users/me/notification-contacts/{contactUid}/verify/confirm',
@@ -493,6 +555,18 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/api/v1/auth/confirm-registration',
     pathParams: [],
+    queryParams: [],
+  },
+  createAgentToken: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/integrations/{uid}/agent-tokens',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  createAgentTokenViaChannel: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/channels/{uid}/agent-tokens',
+    pathParams: ['org', 'uid'],
     queryParams: [],
   },
   createChannel: {
@@ -511,6 +585,12 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/api/v1/orgs/{org}/checks/{check}/dependencies',
     pathParams: ['org', 'check'],
+    queryParams: [],
+  },
+  createCheckFromTemplate: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/checks/from-template',
+    pathParams: ['org'],
     queryParams: [],
   },
   createCheckGroup: {
@@ -540,6 +620,12 @@ export const OPERATIONS = {
   createJob: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/jobs',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  createKnowledge: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/knowledge',
     pathParams: ['org'],
     queryParams: [],
   },
@@ -580,6 +666,12 @@ export const OPERATIONS = {
     queryParams: [],
   },
   createOrg: { method: 'POST', path: '/api/v1/orgs', pathParams: [], queryParams: [] },
+  createPrivateRegion: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/private-regions',
+    pathParams: ['org'],
+    queryParams: [],
+  },
   createReportSchedule: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/report-schedules',
@@ -724,6 +816,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  deleteKnowledge: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/knowledge/{uid}',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
   deleteMaintenanceWindow: {
     method: 'DELETE',
     path: '/api/v1/orgs/{org}/maintenance-windows/{uid}',
@@ -754,6 +852,12 @@ export const OPERATIONS = {
     method: 'DELETE',
     path: '/api/v1/orgs/{org}/parameters/{key}',
     pathParams: ['org', 'key'],
+    queryParams: [],
+  },
+  deletePrivateRegion: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/private-regions/{slug}',
+    pathParams: ['org', 'slug'],
     queryParams: [],
   },
   deleteReportSchedule: {
@@ -810,6 +914,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'team'],
     queryParams: [],
   },
+  detachTemplateLink: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/checks/{checkUid}/template-link',
+    pathParams: ['org', 'checkUid'],
+    queryParams: [],
+  },
   diffCheckVersion: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/checks/{checkUid}/versions/{version}/diff',
@@ -846,6 +956,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  downloadTemplateDocument: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/checks/{checkUid}/template/document',
+    pathParams: ['org', 'checkUid'],
+    queryParams: [],
+  },
   draftIncidentPostmortem: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/incidents/{uid}/postmortem/draft',
@@ -864,6 +980,23 @@ export const OPERATIONS = {
     pathParams: [],
     queryParams: [],
   },
+  exportEvents: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/events/export',
+    pathParams: ['org'],
+    queryParams: [
+      'format',
+      'since',
+      'until',
+      'type',
+      'eventType',
+      'actorUserUid',
+      'targetType',
+      'targetUid',
+      'target',
+      'sourceIp',
+    ],
+  },
   exportManifest: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/export',
@@ -871,11 +1004,23 @@ export const OPERATIONS = {
     queryParams: [],
   },
   exportMe: { method: 'GET', path: '/api/v1/auth/me/export', pathParams: [], queryParams: [] },
+  finishPasskeyStepUp: {
+    method: 'POST',
+    path: '/api/v1/auth/passkeys/step-up/finish',
+    pathParams: [],
+    queryParams: [],
+  },
   generateStatusPageKioskToken: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/status-pages/{statusPageUid}/kiosk-token',
     pathParams: ['org', 'statusPageUid'],
     queryParams: [],
+  },
+  getAccessReview: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/access-review',
+    pathParams: ['org'],
+    queryParams: ['format'],
   },
   getActivationFunnel: {
     method: 'GET',
@@ -906,6 +1051,12 @@ export const OPERATIONS = {
     path: '/api/v1/system/users/{uid}',
     pathParams: ['uid'],
     queryParams: [],
+  },
+  getAppSignIn: {
+    method: 'GET',
+    path: '/api/v1/auth/app-sign-in',
+    pathParams: [],
+    queryParams: ['requestId'],
   },
   getBadge: {
     method: 'GET',
@@ -943,6 +1094,12 @@ export const OPERATIONS = {
     pathParams: ['type'],
     queryParams: [],
   },
+  getCheckContext: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/checks/{check}/context',
+    pathParams: ['org', 'check'],
+    queryParams: [],
+  },
   getCheckGroup: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/check-groups/{uid}',
@@ -965,7 +1122,7 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/api/v1/orgs/{org}/checks/stats',
     pathParams: ['org'],
-    queryParams: ['with'],
+    queryParams: ['with', 'q', 'status', 'type', 'checkGroupUid', 'labels'],
   },
   getCheckVersion: {
     method: 'GET',
@@ -992,12 +1149,6 @@ export const OPERATIONS = {
     pathParams: [],
     queryParams: [],
   },
-  getDiscoveryScan: {
-    method: 'GET',
-    path: '/api/v1/orgs/{org}/discovery/scans/{jobUid}',
-    pathParams: ['org', 'jobUid'],
-    queryParams: [],
-  },
   getEmailInboxConfig: {
     method: 'GET',
     path: '/api/v1/system/email-inbox/config',
@@ -1011,6 +1162,12 @@ export const OPERATIONS = {
     queryParams: [],
   },
   getEmbedWidgetV1: { method: 'GET', path: '/embed/v1/widget.js', pathParams: [], queryParams: [] },
+  getEncryptionStatus: {
+    method: 'GET',
+    path: '/api/mgmt/encryption',
+    pathParams: [],
+    queryParams: [],
+  },
   getEntitlements: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/entitlements',
@@ -1022,6 +1179,42 @@ export const OPERATIONS = {
     path: '/api/v1/orgs/{org}/escalation-policies/{uid}',
     pathParams: ['org', 'uid'],
     queryParams: [],
+  },
+  getEvidenceAvailability: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/evidence/availability',
+    pathParams: ['org'],
+    queryParams: ['from', 'to', 'timezone'],
+  },
+  getEvidenceChanges: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/evidence/changes',
+    pathParams: ['org'],
+    queryParams: ['from', 'to', 'timezone'],
+  },
+  getEvidenceIncidents: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/evidence/incidents',
+    pathParams: ['org'],
+    queryParams: ['from', 'to', 'timezone', 'limit', 'cursor'],
+  },
+  getEvidenceIndex: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/evidence',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  getEvidenceInventory: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/evidence/inventory',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  getEvidencePack: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/evidence-pack',
+    pathParams: ['org'],
+    queryParams: ['from', 'to', 'timezone'],
   },
   getFile: {
     method: 'GET',
@@ -1035,6 +1228,12 @@ export const OPERATIONS = {
     path: '/api/v1/orgs/{org}/incidents/{uid}',
     pathParams: ['org', 'uid'],
     queryParams: ['with'],
+  },
+  getIncidentContext: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/incidents/{uid}/context',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
   },
   getIncidentInsights: {
     method: 'GET',
@@ -1066,6 +1265,12 @@ export const OPERATIONS = {
     pathParams: ['org'],
     queryParams: [],
   },
+  getKnowledge: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/knowledge/{uid}',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
   getLastSchedulingReview: {
     method: 'GET',
     path: '/api/mgmt/scheduling/review/last',
@@ -1086,10 +1291,22 @@ export const OPERATIONS = {
     queryParams: [],
   },
   getMemory: { method: 'GET', path: '/api/mgmt/memory', pathParams: [], queryParams: ['gc'] },
+  getMonitoringCoverage: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/monitoring-coverage',
+    pathParams: ['org'],
+    queryParams: ['from', 'to', 'timezone', 'section', 'format'],
+  },
   getNotification: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/notifications/{notifUid}',
     pathParams: ['org', 'notifUid'],
+    queryParams: [],
+  },
+  getOnboardingProgress: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/onboarding',
+    pathParams: ['org'],
     queryParams: [],
   },
   getOncallSchedule: {
@@ -1110,11 +1327,17 @@ export const OPERATIONS = {
     pathParams: ['org', 'type'],
     queryParams: [],
   },
+  getOrgDefaultRegions: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/regions/defaults',
+    pathParams: ['org'],
+    queryParams: [],
+  },
   getOrgDependencyGraph: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/dependencies',
     pathParams: ['org'],
-    queryParams: ['includeIsolated'],
+    queryParams: ['includeIsolated', 'format', 'status'],
   },
   getOrgParameter: {
     method: 'GET',
@@ -1163,6 +1386,12 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/api/v1/orgs/{org}/severities/{uid}',
     pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  getSharedTemplate: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/check-templates/{slug}',
+    pathParams: ['org', 'slug'],
     queryParams: [],
   },
   getSlo: {
@@ -1261,6 +1490,12 @@ export const OPERATIONS = {
     pathParams: ['key'],
     queryParams: [],
   },
+  getSystemRegions: {
+    method: 'GET',
+    path: '/api/v1/system/regions',
+    pathParams: [],
+    queryParams: [],
+  },
   getTeam: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/teams/{team}',
@@ -1273,6 +1508,12 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/api/v1/system/users/{uid}/impersonate',
     pathParams: ['uid'],
+    queryParams: [],
+  },
+  knowledgeTriggerMatches: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/knowledge/trigger-matches',
+    pathParams: ['org'],
     queryParams: [],
   },
   listAdminEntitlements: {
@@ -1292,6 +1533,24 @@ export const OPERATIONS = {
     path: '/api/v1/system/users',
     pathParams: [],
     queryParams: ['q', 'limit', 'offset'],
+  },
+  listAgentTokens: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/integrations/{uid}/agent-tokens',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  listAgentTokensViaChannel: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/channels/{uid}/agent-tokens',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  listAgents: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/agents',
+    pathParams: ['org'],
+    queryParams: [],
   },
   listAllTokens: {
     method: 'GET',
@@ -1382,25 +1641,29 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/api/v1/orgs/{org}/checks',
     pathParams: ['org'],
-    queryParams: ['labels', 'type', 'with', 'status', 'internal', 'sort'],
+    queryParams: [
+      'labels',
+      'type',
+      'with',
+      'status',
+      'internal',
+      'sample',
+      'goneFromSource',
+      'template',
+      'sort',
+    ],
   },
   listDiscoveredChecks: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/discovery/checks',
     pathParams: ['org'],
-    queryParams: ['jobUid', 'group', 'source', 'promoted'],
+    queryParams: ['jobUid', 'group', 'source', 'promoted', 'sourceCheckUid', 'fromScans', 'state'],
   },
-  listDiscoveryScans: {
+  listDiscoverySources: {
     method: 'GET',
-    path: '/api/v1/orgs/{org}/discovery/scans',
+    path: '/api/v1/orgs/{org}/discovery/sources',
     pathParams: ['org'],
-    queryParams: [],
-  },
-  listDiscoveryTypes: {
-    method: 'GET',
-    path: '/api/v1/orgs/{org}/discovery/types',
-    pathParams: ['org'],
-    queryParams: [],
+    queryParams: ['checkUid'],
   },
   listEmailSuppressions: {
     method: 'GET',
@@ -1446,6 +1709,12 @@ export const OPERATIONS = {
       'order',
       'size',
     ],
+  },
+  listEvidenceTokens: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/evidence/tokens',
+    pathParams: ['org'],
+    queryParams: [],
   },
   listFiles: {
     method: 'GET',
@@ -1494,6 +1763,18 @@ export const OPERATIONS = {
     path: '/api/v1/orgs/{org}/jobs',
     pathParams: ['org'],
     queryParams: ['type', 'status'],
+  },
+  listKnowledge: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/knowledge',
+    pathParams: ['org'],
+    queryParams: ['scopeType', 'scopeUid', 'kind', 'unvalidated', 'incidentUid', 'status'],
+  },
+  listKnowledgeVersions: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/knowledge/{uid}/versions',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
   },
   listLabels: {
     method: 'GET',
@@ -1607,6 +1888,12 @@ export const OPERATIONS = {
     pathParams: ['org'],
     queryParams: ['type'],
   },
+  listPrivateRegions: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/private-regions',
+    pathParams: ['org'],
+    queryParams: [],
+  },
   listRegions: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/regions',
@@ -1629,6 +1916,18 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/api/v1/orgs/{org}/severities',
     pathParams: ['org'],
+    queryParams: [],
+  },
+  listSharedTemplates: {
+    method: 'GET',
+    path: '/api/v1/check-templates',
+    pathParams: [],
+    queryParams: ['q', 'type', 'limit'],
+  },
+  listSigningKeys: {
+    method: 'GET',
+    path: '/api/v1/system/signing-keys',
+    pathParams: [],
     queryParams: [],
   },
   listSloAlertPolicies: {
@@ -1691,6 +1990,12 @@ export const OPERATIONS = {
     pathParams: [],
     queryParams: ['status', 'channel', 'q', 'limit'],
   },
+  listSystemAuditStreams: {
+    method: 'GET',
+    path: '/api/v1/system/audit-streams',
+    pathParams: [],
+    queryParams: [],
+  },
   listSystemCheckJobs: {
     method: 'GET',
     path: '/api/v1/system/check-jobs',
@@ -1709,10 +2014,22 @@ export const OPERATIONS = {
     pathParams: [],
     queryParams: [],
   },
+  listSystemWorkers: {
+    method: 'GET',
+    path: '/api/v1/system/workers',
+    pathParams: [],
+    queryParams: [],
+  },
   listTeams: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/teams',
     pathParams: ['org'],
+    queryParams: [],
+  },
+  listTemplateLinkedChecks: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/checks/{checkUid}/template/linked',
+    pathParams: ['org', 'checkUid'],
     queryParams: [],
   },
   listUserNotifications: {
@@ -1770,6 +2087,12 @@ export const OPERATIONS = {
     path: '/api/v1/orgs/{org}/discovery/checks/promote',
     pathParams: ['org'],
     queryParams: [],
+  },
+  propagateTemplate: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/checks/{checkUid}/template/propagate',
+    pathParams: ['org', 'checkUid'],
+    queryParams: ['dryRun'],
   },
   publishIncident: {
     method: 'POST',
@@ -1887,6 +2210,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  resolveTemplate: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/check-templates/resolve',
+    pathParams: ['org'],
+    queryParams: [],
+  },
   respondToDeviceConsent: {
     method: 'POST',
     path: '/api/v1/auth/device/consent',
@@ -1899,10 +2228,64 @@ export const OPERATIONS = {
     pathParams: ['org', 'checkUid', 'version'],
     queryParams: [],
   },
+  restoreDiscoveredCheck: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/discovery/checks/{uid}/restore',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  retryAuditStream: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/channels/{uid}/audit-stream/retry',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  retryAuditStreamViaIntegrations: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/integrations/{uid}/audit-stream/retry',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  retrySystemAuditStream: {
+    method: 'POST',
+    path: '/api/v1/system/audit-streams/{sink}/retry',
+    pathParams: ['sink'],
+    queryParams: [],
+  },
+  revertKnowledge: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/knowledge/{uid}/revert',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  revokeAgent: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/agents/{uid}',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  revokeAgentToken: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/integrations/{uid}/agent-tokens/{tokenUid}',
+    pathParams: ['org', 'uid', 'tokenUid'],
+    queryParams: [],
+  },
+  revokeAgentTokenViaChannel: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/channels/{uid}/agent-tokens/{tokenUid}',
+    pathParams: ['org', 'uid', 'tokenUid'],
+    queryParams: [],
+  },
   revokeEventFeed: {
     method: 'DELETE',
     path: '/api/v1/orgs/{org}/event-feeds/{uid}',
     pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  revokeSigningKey: {
+    method: 'DELETE',
+    path: '/api/v1/system/signing-keys/{kid}',
+    pathParams: ['kid'],
     queryParams: [],
   },
   revokeStatusPageKioskToken: {
@@ -1947,6 +2330,18 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  rotateSigningKey: {
+    method: 'POST',
+    path: '/api/v1/system/signing-keys/rotate',
+    pathParams: [],
+    queryParams: ['type'],
+  },
+  runCheckDiscovery: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/checks/{checkUid}/discovery/run',
+    pathParams: ['org', 'checkUid'],
+    queryParams: [],
+  },
   runCheckNow: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/checks/{checkUid}/run-now',
@@ -1954,6 +2349,12 @@ export const OPERATIONS = {
     queryParams: [],
   },
   runTool: { method: 'POST', path: '/api/v1/tools/run', pathParams: [], queryParams: [] },
+  saveCheckAsTemplate: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/checks/{checkUid}/template',
+    pathParams: ['org', 'checkUid'],
+    queryParams: [],
+  },
   sendMemberPagingNudge: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/members/{uid}/paging-nudge',
@@ -1996,6 +2397,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  setOrgDefaultRegions: {
+    method: 'PUT',
+    path: '/api/v1/orgs/{org}/regions/defaults',
+    pathParams: ['org'],
+    queryParams: [],
+  },
   setOrgParameter: {
     method: 'PUT',
     path: '/api/v1/orgs/{org}/parameters/{key}',
@@ -2008,13 +2415,37 @@ export const OPERATIONS = {
     pathParams: ['key'],
     queryParams: [],
   },
+  setSystemRegions: {
+    method: 'PUT',
+    path: '/api/v1/system/regions',
+    pathParams: [],
+    queryParams: [],
+  },
   setTeamLink: {
     method: 'PUT',
     path: '/api/v1/orgs/{org}/teams/{team}/links',
     pathParams: ['org', 'team'],
     queryParams: [],
   },
+  setTemplateVisibility: {
+    method: 'PUT',
+    path: '/api/v1/orgs/{org}/checks/{checkUid}/template/visibility',
+    pathParams: ['org', 'checkUid'],
+    queryParams: [],
+  },
   setup2FA: { method: 'POST', path: '/api/v1/auth/2fa/setup', pathParams: [], queryParams: [] },
+  skipAuditStream: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/channels/{uid}/audit-stream/skip',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  skipAuditStreamViaIntegrations: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/integrations/{uid}/audit-stream/skip',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
   snoozeIncident: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/incidents/{uid}/snooze',
@@ -2027,15 +2458,15 @@ export const OPERATIONS = {
     pathParams: [],
     queryParams: [],
   },
-  startDiscoveryScan: {
-    method: 'POST',
-    path: '/api/v1/orgs/{org}/discovery/scans',
-    pathParams: ['org'],
-    queryParams: [],
-  },
   statusPageFeed: {
     method: 'GET',
     path: '/api/v1/status-pages/{org}/{slug}/feed.xml',
+    pathParams: ['org', 'slug'],
+    queryParams: [],
+  },
+  statusPageManifest: {
+    method: 'GET',
+    path: '/api/v1/status-pages/{org}/{slug}/manifest.webmanifest',
     pathParams: ['org', 'slug'],
     queryParams: [],
   },
@@ -2048,6 +2479,12 @@ export const OPERATIONS = {
   suggestCheckGroupSlug: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/check-groups/slug-suggestion',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  suggestJSAllowedHosts: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/checks/js/allowed-hosts',
     pathParams: ['org'],
     queryParams: [],
   },
@@ -2081,6 +2518,18 @@ export const OPERATIONS = {
     path: '/api/v1/auth/telegram/login',
     pathParams: [],
     queryParams: ['org', 'redirect_uri'],
+  },
+  testAuditStream: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/channels/{uid}/audit-stream/test',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  testAuditStreamViaIntegrations: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/integrations/{uid}/audit-stream/test',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
   },
   testChannel: {
     method: 'POST',
@@ -2142,6 +2591,12 @@ export const OPERATIONS = {
     pathParams: ['uid'],
     queryParams: [],
   },
+  updateAgent: {
+    method: 'PATCH',
+    path: '/api/v1/orgs/{org}/agents/{uid}',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
   updateChannel: {
     method: 'PATCH',
     path: '/api/v1/orgs/{org}/channels/{uid}',
@@ -2175,6 +2630,12 @@ export const OPERATIONS = {
   updateIncidentPostmortem: {
     method: 'PUT',
     path: '/api/v1/orgs/{org}/incidents/{uid}/postmortem',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  updateKnowledge: {
+    method: 'PATCH',
+    path: '/api/v1/orgs/{org}/knowledge/{uid}',
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
@@ -2213,6 +2674,12 @@ export const OPERATIONS = {
     method: 'PATCH',
     path: '/api/v1/orgs/{org}/settings',
     pathParams: ['org'],
+    queryParams: [],
+  },
+  updatePrivateRegion: {
+    method: 'PATCH',
+    path: '/api/v1/orgs/{org}/private-regions/{slug}',
+    pathParams: ['org', 'slug'],
     queryParams: [],
   },
   updateReportSchedule: {
@@ -2298,6 +2765,12 @@ export const OPERATIONS = {
     path: '/api/v1/orgs/{org}/checks/validate',
     pathParams: ['org'],
     queryParams: ['plan'],
+  },
+  validateKnowledge: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/knowledge/{uid}/validate',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
   },
   verifyMyNotificationContact: {
     method: 'POST',
@@ -2419,6 +2892,13 @@ export type BeginPasskeyRegistrationResponse = {
   [key: string]: unknown;
 };
 
+export type BeginPasskeyStepUpResponse = {
+  /** PublicKeyCredentialRequestOptions, as navigator.credentials.get expects. */
+  options?: Record<string, unknown>;
+  session?: string;
+  [key: string]: unknown;
+};
+
 export type BulkCreateStatusPageResourcesBody = BulkCreateStatusPageResourcesRequest;
 
 export type BulkCreateStatusPageResourcesResponseType = BulkCreateStatusPageResourcesResponse;
@@ -2441,6 +2921,7 @@ export type BulkDeleteChecksResponse = {
       | 'internal'
       | 'managed'
       | 'tunnel_in_use'
+      | 'broker_in_use'
       | 'error'
       | (string & {});
     detail?: string;
@@ -2488,6 +2969,10 @@ export type BulkUpdateChecksItem = {
   [key: string]: unknown;
 };
 
+export type CancelAppSignInBody = AppSignInDecisionRequest;
+
+export type CancelAppSignInResponse = AppSignInDecisionResponse;
+
 export type CaptureCheckScreenshotResponse = CheckScreenshotCaptureResponse;
 
 export type ChangePasswordBody = ChangePasswordRequest;
@@ -2502,6 +2987,8 @@ export type CheckTestRunBody = {
     secrets?: Record<string, string>;
     /** A Go duration, at most 30s (the default). */
     timeout?: string;
+    /** Holds the run to these hosts, as the saved check would be: host names, `*.acme.com` wildcards and `env:KEY` entries (the host of the URL in `env.KEY`). A call to another host fails the run. */
+    allowedHosts?: Array<string>;
     [key: string]: unknown;
   };
   [key: string]: unknown;
@@ -2527,9 +3014,23 @@ export type CloneCheckBody = CloneCheckRequest;
 
 export type CloneCheckResponse = Check;
 
+export type CompleteAccessReviewBody = {
+  note?: string;
+  [key: string]: unknown;
+};
+
+export type CompleteAccessReviewResponse = {
+  lastReview: AccessReviewLast;
+  [key: string]: unknown;
+};
+
 export type Confirm2FABody = Confirm2FARequest;
 
 export type Confirm2FAResponseType = Confirm2FAResponse;
+
+export type ConfirmAppSignInBody = AppSignInDecisionRequest;
+
+export type ConfirmAppSignInResponse = AppSignInDecisionResponse;
 
 export type ConfirmMyNotificationContactBody = {
   /** The 6-digit verification code */
@@ -2540,6 +3041,20 @@ export type ConfirmMyNotificationContactBody = {
 export type ConfirmRegistrationBody = ConfirmRegistrationRequest;
 
 export type ConfirmRegistrationResponse = LoginResponse;
+
+export type CreateAgentTokenBody = {
+  name?: string;
+  [key: string]: unknown;
+};
+
+export type CreateAgentTokenResponse = AgentTokenCreated;
+
+export type CreateAgentTokenViaChannelBody = {
+  name?: string;
+  [key: string]: unknown;
+};
+
+export type CreateAgentTokenViaChannelResponse = AgentTokenCreated;
 
 export type CreateChannelBody = CreateChannelRequest;
 
@@ -2552,6 +3067,10 @@ export type CreateCheckResponse = Check;
 export type CreateCheckDependencyBody = CreateDependencyRequest;
 
 export type CreateCheckDependencyResponse = Dependency;
+
+export type CreateCheckFromTemplateBody = CreateCheckFromTemplateRequest;
+
+export type CreateCheckFromTemplateResponse = Check;
 
 export type CreateCheckGroupBody = CreateCheckGroupRequest;
 
@@ -2572,6 +3091,10 @@ export type CreateInvitationResponse = InviteResponse;
 export type CreateJobBody = CreateJobRequest;
 
 export type CreateJobResponse = JobResponse;
+
+export type CreateKnowledgeBody = KnowledgeCreateRequest;
+
+export type CreateKnowledgeResponse = KnowledgeEntry;
 
 export type CreateMaintenanceWindowBody = CreateMaintenanceWindowRequest;
 
@@ -2600,6 +3123,10 @@ export type CreateOncallScheduleResponse = OncallSchedule;
 export type CreateOrgBody = CreateOrgRequest;
 
 export type CreateOrgResponse = OrgResponse;
+
+export type CreatePrivateRegionBody = CreatePrivateRegionRequest;
+
+export type CreatePrivateRegionResponse = PrivateRegion;
 
 export type CreateReportScheduleBody = CreateReportScheduleRequest;
 
@@ -2677,6 +3204,13 @@ export type DeleteOrgResponse = LoginResponse;
 
 export type DeleteOrgLogoResponse = OrgLogoResponse;
 
+export type DeletePrivateRegionResponse = {
+  status?: 'deleted' | (string & {});
+  [key: string]: unknown;
+};
+
+export type DetachTemplateLinkResponse = Check;
+
 export type DiffCheckVersionQuery = {
   /** The version to compare with. Defaults to the previous applied version. */
   against?: number;
@@ -2693,6 +3227,8 @@ export type DismissDiscoveredGroupQuery = {
   jobUid?: string;
 };
 
+export type DownloadTemplateDocumentResponse = TemplateDocument;
+
 export type DraftIncidentPostmortemResponse = IncidentDetail;
 
 export type EnableOncallIcalFeedResponse = OncallIcalFeedResponse;
@@ -2701,9 +3237,39 @@ export type ExchangeHandoffCodeBody = HandoffExchangeRequest;
 
 export type ExchangeHandoffCodeResponse = HandoffExchangeResponse;
 
+export type ExportEventsQuery = {
+  /** Output format (required unless the Accept header names one) */
+  format?: 'csv' | 'ndjson' | (string & {});
+  /** Start of the period (RFC 3339) */
+  since: string;
+  /** End of the period (RFC 3339), defaults to now */
+  until?: string;
+  /** Filter by category (comma-separated family prefixes) */
+  type?: string;
+  /** Filter by event type (comma-separated) */
+  eventType?: string;
+  actorUserUid?: string;
+  targetType?: string;
+  targetUid?: string;
+  /** Target UID or part of its name */
+  target?: string;
+  /** Filter by client address (admins and owners only) */
+  sourceIp?: string;
+};
+
 export type ExportManifestResponse = Record<string, unknown>;
 
 export type ExportMeResponse = Record<string, unknown>;
+
+export type FinishPasskeyStepUpBody = {
+  /** The sealed session returned by the begin call. */
+  session: string;
+  /** The PublicKeyCredential navigator.credentials.get returned, as JSON. */
+  credential: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
+export type FinishPasskeyStepUpResponse = LoginResponse;
 
 export type GenerateStatusPageKioskTokenResponse = {
   /** The plaintext kiosk token. Append it to the TV URL as the `kiosk` query parameter. */
@@ -2711,6 +3277,14 @@ export type GenerateStatusPageKioskTokenResponse = {
   hasKioskToken: boolean;
   [key: string]: unknown;
 };
+
+export type GetAccessReviewQuery = {
+  format?: 'json' | 'csv' | (string & {});
+};
+
+export type GetAccessReviewResponse = AccessReviewResponse;
+
+export type GetAccessReviewItem = AccessReviewRow;
 
 export type GetActivationFunnelResponse = ActivationFunnelResponse;
 
@@ -2730,6 +3304,13 @@ export type GetAdminJobChainResponse = AdminJobListResponse;
 export type GetAdminJobChainItem = AdminJob;
 
 export type GetAdminUserResponse = AdminUserRow;
+
+export type GetAppSignInQuery = {
+  /** The sign-in the confirmation page was opened for */
+  requestId: string;
+};
+
+export type GetAppSignInResponse = AppSignInResponse;
 
 export type GetBadgeQuery = {
   /** Time period for uptime calculation */
@@ -2775,6 +3356,8 @@ export type GetCheckAvailabilityBucketsResponse = CheckAvailabilityBucketsRespon
 
 export type GetCheckAvailabilityBucketsItem = AvailabilityBucket;
 
+export type GetCheckContextResponse = KnowledgeContext;
+
 export type GetCheckGroupResponse = CheckGroup;
 
 export type GetCheckJobResponse = CheckJobResponse;
@@ -2784,6 +3367,16 @@ export type GetCheckRunResponse = CheckRun;
 export type GetCheckStatsQuery = {
   /** Comma-separated parts to return: "counts" (`total`, `enabled`, `disabled`, `byStatus`, `down`, `hardDown`, `oldestEnabledCheckCreatedAt`) and "availability" (`availability24h`, `availability7d`, `availability30d`). Absent or empty: every part. Any other token is a 422 validation error. */
   with?: string;
+  /** Search on the check name and slug, as on the list endpoint. */
+  q?: string;
+  /** Filter by derived check status, as on the list endpoint (comma-separated: created, up, down, validating, degraded, warning, stale, disabled). An unknown token is a 400 validation error. */
+  status?: string;
+  /** Filter by check types (comma-separated), as on the list endpoint. At most 50 values; more answers 400 VALIDATION_ERROR. */
+  type?: string;
+  /** Keep the checks of this group and of its sub-groups; `none` keeps the ungrouped checks. As on the list endpoint. */
+  checkGroupUid?: string;
+  /** Filter by labels (format key1:value1,key2:value2 for AND logic), as on the list endpoint. At most 20 pairs; more answers 400 VALIDATION_ERROR. */
+  labels?: string;
 };
 
 export type GetCheckStatsResponse = CheckStats;
@@ -2815,15 +3408,11 @@ export type GetDiscordSetupResponse = {
   [key: string]: unknown;
 };
 
-export type GetDiscoveryScanResponse = {
-  data?: DiscoveryScan;
-  progress?: DiscoveryScanProgress;
-  [key: string]: unknown;
-};
-
 export type GetEmailInboxConfigResponse = EmailInboxConfigResponse;
 
 export type GetEmailInboxStatusResponse = EmailInboxStatusResponse;
+
+export type GetEncryptionStatusResponse = EncryptionStatus;
 
 export type GetEntitlementsQuery = {
   /** Comma-separated extras to include (currently "usage") */
@@ -2833,6 +3422,71 @@ export type GetEntitlementsQuery = {
 export type GetEntitlementsResponse = EntitlementsResponse;
 
 export type GetEscalationPolicyResponse = EscalationPolicy;
+
+export type GetEvidenceAvailabilityQuery = {
+  /** Start of the period (RFC 3339 timestamp or plain date), inclusive */
+  from: string;
+  /** End of the period (RFC 3339 timestamp or plain date), exclusive, clamped to now; at most 366 days after `from` */
+  to: string;
+  /** IANA time zone that reads plain dates (default UTC) */
+  timezone?: string;
+};
+
+export type GetEvidenceAvailabilityResponse = EvidenceAvailabilityResponse;
+
+export type GetEvidenceAvailabilityItem = {
+  uid?: string;
+  name?: string;
+  hasData?: boolean;
+  availabilityPercent?: number | null;
+  downAllPeriod?: boolean;
+  [key: string]: unknown;
+};
+
+export type GetEvidenceChangesQuery = {
+  /** Start of the period (RFC 3339 timestamp or plain date), inclusive */
+  from: string;
+  /** End of the period (RFC 3339 timestamp or plain date), exclusive, clamped to now; at most 366 days after `from` */
+  to: string;
+  /** IANA time zone that reads plain dates (default UTC) */
+  timezone?: string;
+};
+
+export type GetEvidenceChangesResponse = EvidenceChangesResponse;
+
+export type GetEvidenceChangesItem = EvidenceChangeRow;
+
+export type GetEvidenceIncidentsQuery = {
+  /** Start of the period (RFC 3339 timestamp or plain date), inclusive */
+  from: string;
+  /** End of the period (RFC 3339 timestamp or plain date), exclusive, clamped to now; at most 366 days after `from` */
+  to: string;
+  /** IANA time zone that reads plain dates (default UTC) */
+  timezone?: string;
+  /** Page size, default 100, at most 1000 */
+  limit?: number;
+  /** The `pagination.cursor` of the previous page */
+  cursor?: string;
+};
+
+export type GetEvidenceIncidentsResponse = EvidenceIncidentsResponse;
+
+export type GetEvidenceIncidentsItem = EvidenceIncidentRow;
+
+export type GetEvidenceIndexResponse = EvidenceIndex;
+
+export type GetEvidenceInventoryResponse = EvidenceInventoryResponse;
+
+export type GetEvidenceInventoryItem = EvidenceInventoryRow;
+
+export type GetEvidencePackQuery = {
+  /** Start of the period (RFC 3339 timestamp or plain date), inclusive */
+  from: string;
+  /** End of the period (RFC 3339 timestamp or plain date), exclusive, clamped to now */
+  to: string;
+  /** IANA time zone that reads plain dates and labels the period (default UTC) */
+  timezone?: string;
+};
 
 export type GetFileResponse = FileResponse;
 
@@ -2844,6 +3498,8 @@ export type GetIncidentQuery = {
 };
 
 export type GetIncidentResponse = IncidentDetail;
+
+export type GetIncidentContextResponse = KnowledgeContext;
 
 export type GetIncidentInsightsQuery = {
   /** Trailing window, one of 7d, 30d (default), 90d. Anything else is a 400 VALIDATION_ERROR. */
@@ -2894,6 +3550,8 @@ export type GetJobResponse = JobResponse;
 
 export type GetJobStatsResponse = JobsStatsResponse;
 
+export type GetKnowledgeResponse = KnowledgeEntry;
+
 export type GetLastSchedulingReviewResponse = LastSchedulingReviewResponse;
 
 export type GetLimitsResponse = LimitsResponse;
@@ -2909,7 +3567,24 @@ export type GetMemoryQuery = {
 
 export type GetMemoryResponse = MemorySnapshotResponse;
 
+export type GetMonitoringCoverageQuery = {
+  /** Start of the period (RFC 3339 timestamp or plain date), inclusive. Default 90 days before `to` */
+  from?: string;
+  /** End of the period (RFC 3339 timestamp or plain date), exclusive, clamped to now. Default now */
+  to?: string;
+  /** IANA time zone that reads plain dates (default UTC) */
+  timezone?: string;
+  /** Return only this list (with the period and the summary) */
+  section?: 'checks' | 'policies' | 'members' | 'disabledChecks' | (string & {});
+  /** `json` (default) or `csv`: the `coverage.csv` of the evidence pack (`section` is ignored) */
+  format?: 'json' | 'csv' | (string & {});
+};
+
+export type GetMonitoringCoverageResponse = MonitoringCoverageReport;
+
 export type GetNotificationResponse = NotificationDetail;
+
+export type GetOnboardingProgressResponse = OnboardingProgress;
 
 export type GetOncallScheduleResponse = OncallSchedule;
 
@@ -2940,9 +3615,15 @@ export type GetOrgAvailabilityBucketsResponse = {
   [key: string]: unknown;
 };
 
+export type GetOrgDefaultRegionsResponse = OrgDefaultRegions;
+
 export type GetOrgDependencyGraphQuery = {
   /** When true, checks with no dependency edges are included as edge-less nodes. Default false. */
   includeIsolated?: boolean;
+  /** Response format. `json` (default) or `mermaid` (a Mermaid flowchart as `text/plain`). */
+  format?: 'json' | 'mermaid' | (string & {});
+  /** With `format=mermaid`, adds Mermaid classes for down, degraded, open-incident and disabled checks. Default false: pasted text is a snapshot, and a status in it goes stale. */
+  status?: boolean;
 };
 
 export type GetOrgDependencyGraphResponse = OrgDependencyGraphResponse;
@@ -2971,6 +3652,8 @@ export type GetSchedulingLaneLoadItem = WorkerLaneLoad;
 export type GetSchedulingReviewResponse = SchedulingReviewResponse;
 
 export type GetSeverityResponse = Severity;
+
+export type GetSharedTemplateResponse = TemplateDocument;
 
 export type GetSloResponse = SLO;
 
@@ -3029,6 +3712,8 @@ export type GetSystemJobStatsResponse = JobsStatsResponse;
 
 export type GetSystemParameterResponse = SystemParameter;
 
+export type GetSystemRegionsResponse = SystemRegionConfig;
+
 export type GetTeamResponse = Team;
 
 export type GetUsageResponse = UsageResponse;
@@ -3042,6 +3727,23 @@ export type ImpersonateUserBody = {
 };
 
 export type ImpersonateUserResponse = LoginResponse;
+
+export type KnowledgeTriggerMatchesBody = {
+  scopeType: 'org' | 'group' | 'check' | (string & {});
+  scopeUid?: string;
+  trigger?: KnowledgeTrigger;
+  [key: string]: unknown;
+};
+
+export type KnowledgeTriggerMatchesResponse = KnowledgeTriggerMatchResponse;
+
+export type KnowledgeTriggerMatchesItem = {
+  uid: string;
+  name: string;
+  slug?: string;
+  type: string;
+  [key: string]: unknown;
+};
 
 export type ListAdminEntitlementsQuery = {
   /** Case-insensitive substring match on the org slug or name */
@@ -3071,7 +3773,7 @@ export type ListAdminJobsResponse = AdminJobListResponse;
 export type ListAdminJobsItem = AdminJob;
 
 export type ListAdminUsersQuery = {
-  /** Case-insensitive substring match on email or name. A literal `%` or `_` is matched literally, never as a wildcard. */
+  /** Case-insensitive substring match on email, username or name. A literal `%` or `_` is matched literally, never as a wildcard. */
   q?: string;
   /** Page size (1-200, default 50) */
   limit?: number;
@@ -3081,6 +3783,21 @@ export type ListAdminUsersQuery = {
 export type ListAdminUsersResponse = AdminUsersListResponse;
 
 export type ListAdminUsersItem = AdminUserRow;
+
+export type ListAgentTokensResponse = AgentTokenList;
+
+export type ListAgentTokensItem = AgentToken;
+
+export type ListAgentTokensViaChannelResponse = AgentTokenList;
+
+export type ListAgentTokensViaChannelItem = AgentToken;
+
+export type ListAgentsResponse = {
+  data: Array<OrgAgent>;
+  [key: string]: unknown;
+};
+
+export type ListAgentsItem = OrgAgent;
 
 export type ListAllTokensQuery = {
   /** Filter by token type */
@@ -3189,14 +3906,20 @@ export type ListChecksQuery = {
   labels?: string;
   /** Filter by check types (comma-separated, e.g. `http,tcp`). At most 50 values; more answers 400 VALIDATION_ERROR. */
   type?: string;
-  /** Comma-separated list of additional data to include: "last_result" (the check's newest raw result) and "last_status_change" (when the derived check status last changed — served from the check row itself, so it costs no extra query and is omitted for checks that have never transitioned). */
+  /** Comma-separated list of additional data to include: "last_result" (the check's newest raw result), "last_status_change" (when the derived check status last changed — served from the check row itself, so it costs no extra query and is omitted for checks that have never transitioned) and "discovery" ... */
   with?: string;
-  /** Filter by derived check status. Comma-separated tokens from created, up, down, validating, degraded, warning and stale (e.g. "down,stale"). `stale` ("No data") is a check whose newest real result is older than max(3 × period, 5 min). An unknown token is a 400 validation error. */
+  /** Filter by derived check status. Comma-separated tokens from created, up, down, validating, degraded, warning, stale and disabled (e.g. "down,stale"). The live tokens only match enabled checks; `disabled` matches paused checks (`enabled = false`) whatever their last status. Tokens are OR-ed. `stale` ... */
   status?: string;
   /** Filter by internal status. "false" (default) shows only non-internal checks, "true" shows only internal checks, "all" shows all checks. */
   internal?: 'true' | 'false' | 'all' | (string & {});
+  /** Filter on the first-boot sample marker: "true" lists only the checks the server seeded as samples, "false" only the others. Absent lists both; any other value is a `VALIDATION_ERROR`. */
+  sample?: 'true' | 'false' | (string & {});
+  /** "true" keeps the checks promoted from a thing that is gone from the source check that listed it (it missed `discovery.goneAfter` listings in a row). Such a check keeps running. Absent or "false" does not filter; any other value is a `VALIDATION_ERROR`. */
+  goneFromSource?: 'true' | 'false' | (string & {});
+  /** "true" lists the check templates only. Absent or "false" leaves the templates out: a template never runs and is not a monitored check. Any other value is a `VALIDATION_ERROR`. */
+  template?: 'true' | 'false' | (string & {});
   /** Opt-in ordering. "group" orders by group sortOrder ascending with ungrouped checks last, then created_at descending within a bucket — matching the dashboard's display order. "targetHost" orders by the derived targetHost ascending (case-sensitive, byte/codepoint order — e.g. "Zebra.example.com" ... */
-  sort?: 'group' | 'targetHost' | (string & {});
+  sort?: 'group' | 'targetHost' | 'attention' | (string & {});
 };
 
 export type ListChecksResponse = CheckListResponse;
@@ -3204,7 +3927,7 @@ export type ListChecksResponse = CheckListResponse;
 export type ListChecksItem = CheckListItem;
 
 export type ListDiscoveredChecksQuery = {
-  /** Filter to one scan's checks */
+  /** Filter to the checks of one past scan (scans were removed in v0.73.0; their rows stay) */
   jobUid?: string;
   /** Narrow to one group (groupKey) */
   group?: string;
@@ -3212,6 +3935,12 @@ export type ListDiscoveredChecksQuery = {
   source?: string;
   /** Filter by promotion state */
   promoted?: boolean;
+  /** The rows a check with discovery on found, by check UID or slug. Admin only. */
+  sourceCheckUid?: string;
+  /** When true, only the rows of past scans (found by no check). Discovery scans were removed in v0.73.0; their rows stay promotable and dismissable. */
+  fromScans?: boolean;
+  /** Comma-separated states to return (new, promoted, dismissed, gone). Default new,promoted,gone, so a dismissed row stays hidden. */
+  state?: string;
 };
 
 export type ListDiscoveredChecksResponse = {
@@ -3221,19 +3950,17 @@ export type ListDiscoveredChecksResponse = {
 
 export type ListDiscoveredChecksItem = DiscoveredCheck;
 
-export type ListDiscoveryScansResponse = {
-  data?: Array<DiscoveryScan>;
+export type ListDiscoverySourcesQuery = {
+  /** Only this check, by UID or slug */
+  checkUid?: string;
+};
+
+export type ListDiscoverySourcesResponse = {
+  data?: Array<DiscoverySource>;
   [key: string]: unknown;
 };
 
-export type ListDiscoveryScansItem = DiscoveryScan;
-
-export type ListDiscoveryTypesResponse = {
-  data?: Array<DiscoveryType>;
-  [key: string]: unknown;
-};
-
-export type ListDiscoveryTypesItem = DiscoveryType;
+export type ListDiscoverySourcesItem = DiscoverySource;
 
 export type ListEmailSuppressionsResponse = EmailSuppressionListResponse;
 
@@ -3290,6 +4017,19 @@ export type ListEventsQuery = {
 export type ListEventsResponse = EventListResponse;
 
 export type ListEventsItem = Event;
+
+export type ListEvidenceTokensResponse = EvidenceTokensResponse;
+
+export type ListEvidenceTokensItem = {
+  uid?: string;
+  name?: string;
+  ownerUid?: string;
+  ownerEmail?: string;
+  createdAt?: string;
+  lastUsedAt?: string | null;
+  expiresAt?: string | null;
+  [key: string]: unknown;
+};
 
 export type ListFilesQuery = {
   /** Filter by filename substring */
@@ -3377,6 +4117,29 @@ export type ListJobsQuery = {
 export type ListJobsResponse = JobListResponse;
 
 export type ListJobsItem = Job;
+
+export type ListKnowledgeQuery = {
+  scopeType?: 'org' | 'group' | 'check' | (string & {});
+  /** UID or slug of the group or check. Ignored for `org`. */
+  scopeUid?: string;
+  kind?: 'context' | 'note' | 'runbook' | (string & {});
+  /** Only the active notes an AI agent wrote that nobody validated yet. */
+  unvalidated?: boolean;
+  /** Only the notes an AI agent wrote on the incident's check, its groups or the organization while the incident ran. */
+  incidentUid?: string;
+  status?: 'active' | 'archived' | (string & {});
+};
+
+export type ListKnowledgeResponse = KnowledgeListResponse;
+
+export type ListKnowledgeItem = KnowledgeEntry;
+
+export type ListKnowledgeVersionsResponse = {
+  data: Array<KnowledgeVersion>;
+  [key: string]: unknown;
+};
+
+export type ListKnowledgeVersionsItem = KnowledgeVersion;
 
 export type ListLabelsQuery = {
   /** When set, list distinct values for this key instead of keys */
@@ -3526,6 +4289,13 @@ export type ListOrgTokensResponse = TokenListResponse;
 
 export type ListOrgTokensItem = Token;
 
+export type ListPrivateRegionsResponse = {
+  data: Array<PrivateRegion>;
+  [key: string]: unknown;
+};
+
+export type ListPrivateRegionsItem = PrivateRegion;
+
 export type ListRegionsResponse = OrgRegionListResponse;
 
 export type ListRegionsItem = Region;
@@ -3568,6 +4338,24 @@ export type ListSealingRecipientsItem = {
 export type ListSeveritiesResponse = SeverityListResponse;
 
 export type ListSeveritiesItem = Severity;
+
+export type ListSharedTemplatesQuery = {
+  /** Matches the name, slug or description (case-insensitive). */
+  q?: string;
+  /** Only this check type. */
+  type?: string;
+  /** At most this many (default 50, at most 200). */
+  limit?: number;
+};
+
+export type ListSharedTemplatesResponse = {
+  data: Array<TemplateDocumentMeta>;
+  [key: string]: unknown;
+};
+
+export type ListSharedTemplatesItem = TemplateDocumentMeta;
+
+export type ListSigningKeysResponse = SigningKeysResponse;
 
 export type ListSloAlertPoliciesResponse = SLOAlertPolicyListResponse;
 
@@ -3653,6 +4441,23 @@ export type ListSupportThreadsResponse = SupportThreadListResponse;
 
 export type ListSupportThreadsItem = SupportThread;
 
+export type ListSystemAuditStreamsResponse = {
+  data: Array<{
+    sink: 'otlp' | 'syslog' | (string & {});
+    categories: Array<string>;
+    status: AuditStreamStatus;
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+};
+
+export type ListSystemAuditStreamsItem = {
+  sink: 'otlp' | 'syslog' | (string & {});
+  categories: Array<string>;
+  status: AuditStreamStatus;
+  [key: string]: unknown;
+};
+
 export type ListSystemCheckJobsQuery = {
   /** Maximum number of rows to return (1-200) */
   limit?: number;
@@ -3683,9 +4488,20 @@ export type ListSystemParametersResponse = SystemParameterListResponse;
 
 export type ListSystemParametersItem = SystemParameter;
 
+export type ListSystemWorkersResponse = {
+  data: Array<SystemWorker>;
+  [key: string]: unknown;
+};
+
+export type ListSystemWorkersItem = SystemWorker;
+
 export type ListTeamsResponse = TeamListResponse;
 
 export type ListTeamsItem = Team;
+
+export type ListTemplateLinkedChecksResponse = LinkedChecksResponse;
+
+export type ListTemplateLinkedChecksItem = LinkedCheck;
 
 export type ListUserNotificationsQuery = {
   /** Filter by delivery status (e.g. sent, failed, skipped) */
@@ -3787,6 +4603,15 @@ export type PromoteDiscoveredChecksResponse = {
 
 export type PromoteDiscoveredChecksItem = Check;
 
+export type PropagateTemplateQuery = {
+  /** "true" returns the plan and writes nothing. */
+  dryRun?: 'true' | 'false' | (string & {});
+};
+
+export type PropagateTemplateBody = PropagateTemplateRequest;
+
+export type PropagateTemplateResponse = TemplatePropagationResult;
+
 export type PublishIncidentBody = PublishIncidentRequest;
 
 export type PublishIncidentResponse = IncidentPublication;
@@ -3860,11 +4685,42 @@ export type ResolveIncidentBody = IncidentAckRequest;
 
 export type ResolveIncidentResponse = IncidentDetail;
 
+export type ResolveTemplateBody = {
+  source?: string;
+  /** A template document, or a string holding one. */
+  document?: unknown;
+  [key: string]: unknown;
+};
+
+export type ResolveTemplateResponse = {
+  document: TemplateDocument;
+  template: TemplateDocumentMeta;
+  [key: string]: unknown;
+};
+
 export type RespondToDeviceConsentBody = DeviceConsentRequest;
 
 export type RespondToDeviceConsentResponse = DeviceConsentResponse;
 
 export type RestoreCheckVersionResponse = Check;
+
+export type RestoreDiscoveredCheckResponse = {
+  data?: DiscoveredCheck;
+  [key: string]: unknown;
+};
+
+export type RevertKnowledgeBody = {
+  /** Version to write again. */
+  version: number;
+  [key: string]: unknown;
+};
+
+export type RevertKnowledgeResponse = KnowledgeEntry;
+
+export type RevokeAgentResponse = {
+  status?: 'revoked' | (string & {});
+  [key: string]: unknown;
+};
 
 export type RotateAgentSealingKeyResponse = {
   status?: 'requested' | (string & {});
@@ -3879,11 +4735,47 @@ export type RotateHeartbeatTokenResponse = Check;
 
 export type RotateOncallIcalFeedResponse = OncallIcalFeedResponse;
 
+export type RotateSigningKeyQuery = {
+  /** Rotate only this ring. Both rotate when omitted. */
+  type?: 'session' | 'link' | (string & {});
+};
+
+export type RotateSigningKeyResponse = SigningKeyRotateResponse;
+
+export type RunCheckDiscoveryBody = {
+  /** Only this region of the check ("" for a check without a region) */
+  region?: string;
+  [key: string]: unknown;
+};
+
+export type RunCheckDiscoveryResponse = {
+  data?: Array<{
+    region?: string;
+    started?: boolean;
+    /** Why no listing started (listing_active, no_capable_worker) */
+    reason?: string;
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+};
+
+export type RunCheckDiscoveryItem = {
+  region?: string;
+  started?: boolean;
+  /** Why no listing started (listing_active, no_capable_worker) */
+  reason?: string;
+  [key: string]: unknown;
+};
+
 export type RunCheckNowResponse = RunNowResponse;
 
 export type RunToolBody = ToolRunRequest;
 
 export type RunToolResponse = ToolRunResult;
+
+export type SaveCheckAsTemplateBody = SaveAsTemplateRequest;
+
+export type SaveCheckAsTemplateResponse = Check;
 
 export type SendTestEmailBody = TestEmailRequest;
 
@@ -3905,6 +4797,13 @@ export type SetIntegrationIdentityResponse = IntegrationIdentity;
 
 export type SetMaintenanceWindowChecksBody = SetMaintenanceWindowChecksRequest;
 
+export type SetOrgDefaultRegionsBody = {
+  regions: Array<string>;
+  [key: string]: unknown;
+};
+
+export type SetOrgDefaultRegionsResponse = OrgDefaultRegions;
+
 export type SetOrgParameterBody = SetOrgParameterRequest;
 
 export type SetOrgParameterResponse = OrgParameter;
@@ -3913,9 +4812,20 @@ export type SetSystemParameterBody = SetSystemParameterRequest;
 
 export type SetSystemParameterResponse = SystemParameter;
 
+export type SetSystemRegionsBody = SystemRegionConfig;
+
+export type SetSystemRegionsResponse = SystemRegionConfig;
+
 export type SetTeamLinkBody = SetTeamLinkRequest;
 
 export type SetTeamLinkResponse = Team;
+
+export type SetTemplateVisibilityBody = {
+  visibility: 'private' | 'link' | 'listed' | (string & {});
+  [key: string]: unknown;
+};
+
+export type SetTemplateVisibilityResponse = Check;
 
 export type Setup2FABody = Setup2FARequest;
 
@@ -3928,14 +4838,6 @@ export type SnoozeIncidentResponse = IncidentDetail;
 export type StartDeviceAuthorizationBody = DeviceAuthorizationRequest;
 
 export type StartDeviceAuthorizationResponse = DeviceAuthorizationResponse;
-
-export type StartDiscoveryScanBody = StartDiscoveryScanRequest;
-
-export type StartDiscoveryScanResponse = {
-  data?: DiscoveryScan;
-  progress?: DiscoveryScanProgress;
-  [key: string]: unknown;
-};
 
 export type SubscribeToStatusPageBody = StatusPageSubscribeRequest;
 
@@ -3950,6 +4852,17 @@ export type SubscribeToStatusPageResponse = {
 export type SuggestCheckGroupSlugBody = CheckGroupSlugSuggestionRequest;
 
 export type SuggestCheckGroupSlugResponse = CheckGroupSlugSuggestion;
+
+export type SuggestJSAllowedHostsBody = {
+  script: string;
+  env?: Record<string, string>;
+  [key: string]: unknown;
+};
+
+export type SuggestJSAllowedHostsResponse = {
+  allowedHosts: Array<string>;
+  [key: string]: unknown;
+};
 
 export type SwitchChecksToAutoPlacementBody = {
   /** Limit the switch to these checks, at most 1000 (more is a 400). Omit for every eligible check. */
@@ -4018,6 +4931,10 @@ export type TelegramLoginQuery = {
   redirect_uri?: string;
 };
 
+export type TestAuditStreamResponse = ChannelTestResult;
+
+export type TestAuditStreamViaIntegrationsResponse = ChannelTestResult;
+
 export type TestChannelResponse = ChannelTestResult;
 
 export type TestEmailInboxResponse = EmailInboxTestResponse;
@@ -4044,6 +4961,13 @@ export type UpdateAdminUserBody = AdminUpdateUserRequest;
 
 export type UpdateAdminUserResponse = AdminUpdateUserResponse;
 
+export type UpdateAgentBody = {
+  name: string;
+  [key: string]: unknown;
+};
+
+export type UpdateAgentResponse = OrgAgent;
+
 export type UpdateChannelBody = UpdateChannelRequest;
 
 export type UpdateChannelResponse = Channel;
@@ -4067,6 +4991,10 @@ export type UpdateEscalationPolicyResponse = EscalationPolicy;
 export type UpdateIncidentPostmortemBody = IncidentPostmortemRequest;
 
 export type UpdateIncidentPostmortemResponse = IncidentDetail;
+
+export type UpdateKnowledgeBody = KnowledgeUpdateRequest;
+
+export type UpdateKnowledgeResponse = KnowledgeEntry;
 
 export type UpdateMaintenanceWindowBody = UpdateMaintenanceWindowRequest;
 
@@ -4095,6 +5023,10 @@ export type UpdateOrgProfileResponse = OrgProfileResponse;
 export type UpdateOrgSettingsBody = UpdateOrgSettingsRequest;
 
 export type UpdateOrgSettingsResponse = OrgSettingsResponse;
+
+export type UpdatePrivateRegionBody = UpdatePrivateRegionRequest;
+
+export type UpdatePrivateRegionResponse = PrivateRegion;
 
 export type UpdateReportScheduleBody = UpdateReportScheduleRequest;
 
@@ -4154,6 +5086,8 @@ export type ValidateCheckQuery = {
 export type ValidateCheckBody = ValidateCheckRequest | ValidateDocumentRequest;
 
 export type ValidateCheckResponseType = ValidateCheckResponse | ValidateDocumentResponse;
+
+export type ValidateKnowledgeResponse = KnowledgeEntry;
 
 export type VerifyStatusPageCustomDomainResponse = StatusPage;
 
