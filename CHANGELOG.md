@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/solidping/typescript/compare/v0.9.0...v0.10.0) (2026-12-24)
+
+The client now follows the SolidPing API up to v0.78.0.
+
+### Features
+
+* **api:** checks: list the checks that had a failed run in the last 24 hours, with their last failed runs and their incident if one opened (`listRecentFailures`), filtered by `q`, `status`, `type`, `checkGroupUid` and `labels` ([#38](https://github.com/solidping/typescript/issues/38))
+* **api:** Telegram: list the chats a bot recently heard from, to find the chat ID (`findTelegramChats`); a refused Telegram channel test now says why (`TELEGRAM_*` values of `code` in `ChannelTestResult`) ([#38](https://github.com/solidping/typescript/issues/38))
+* **api:** status pages: clear the default language of a page with `language: null` in `UpdateStatusPageRequest`, so that it follows the visitor's browser; an open publication can be resolved without a `bodyMarkdown`, which posts a standard recovery message ([#38](https://github.com/solidping/typescript/issues/38))
+* **api:** Ukrainian (`uk`) is accepted as a user's language and in translations ([#38](https://github.com/solidping/typescript/issues/38))
+* **api:** SolidPing API bumped from v0.77.0 to v0.78.0 ([#38](https://github.com/solidping/typescript/issues/38)) ([c91bb84](https://github.com/solidping/typescript/commit/c91bb847639e503bc2b0ffe520967cf52ef72e77))
+
 ## [0.9.0](https://github.com/solidping/typescript/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 The client now follows the SolidPing API up to v0.77.0.
