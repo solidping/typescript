@@ -453,7 +453,7 @@ export interface AppSignInResponse {
 
 /** Updates are APPEND-ONLY: there is deliberately no edit and no delete endpoint for them. */
 export interface AppendPublicationUpdateRequest {
-  /** The first four also advance the publication's state, so the header and the timeline can never disagree. */
+  /** The first four also advance the publication's state, so the header and the timeline can never disagree. `resolved` without a `bodyMarkdown` on an open publication posts a standard recovery message in the page's language. */
   kind:
     | 'investigating'
     | 'identified'
@@ -463,7 +463,7 @@ export interface AppendPublicationUpdateRequest {
     | 'info'
     | (string & {});
   title?: string;
-  /** Required unless the update changes components. */
+  /** Required unless the update changes components or resolves an open publication. */
   bodyMarkdown?: string;
   /** Impact changes made with this update, in the same transaction. A `resolved` update closes every level instead. */
   components?: Array<ComponentImpactRequest>;
@@ -724,8 +724,16 @@ export interface ChannelTestResult {
   error?: string;
   /** Optional human-readable success note */
   detail?: string;
-  /** Set when nothing was sent because a required setting is missing (a configuration error, not a delivery failure). */
-  code?: 'INTEGRATION_MISCONFIGURED' | (string & {});
+  /** INTEGRATION_MISCONFIGURED when nothing was sent because a required setting is missing (a configuration error, not a delivery failure). The TELEGRAM_* values name why a `telegram-bot` test was refused. Absent for any other failure. */
+  code?:
+    | 'INTEGRATION_MISCONFIGURED'
+    | 'TELEGRAM_CHAT_IS_BOT'
+    | 'TELEGRAM_CHAT_NOT_FOUND'
+    | 'TELEGRAM_BOT_BLOCKED'
+    | 'TELEGRAM_UNAUTHORIZED'
+    | 'TELEGRAM_RATE_LIMITED'
+    | 'TELEGRAM_UNREACHABLE'
+    | (string & {});
   /** Human name of the missing setting (e.g. "API token") when code is INTEGRATION_MISCONFIGURED */
   missingSetting?: string;
   [key: string]: unknown;
@@ -2070,6 +2078,7 @@ export interface CreateStatusPageRequest {
   /** Deprecated, use historyPeriod. Only read when historyPeriod is absent; a value outside 1..90 is `422 VALIDATION_ERROR`. */
   historyDays?: number;
   historyPeriod?: string;
+  /** Default language of the public page (e.g. "fr", "pt-BR"). Omitted or "" means the visitor's browser language, and English for the messages the server writes itself. */
   language?: string;
   /** Publish incidents affecting this page's resources automatically as public incidents. OMITTING the field opts the new page IN (true) — only pages that predate the feature default to false, and they do so because the migration deliberately did not opt anyone in retroactively. */
   autoPublish?: boolean;
@@ -4862,6 +4871,57 @@ export interface PublishIncidentRequest {
   [key: string]: unknown;
 }
 
+export interface RecentFailuresCheck {
+  checkUid: string;
+  checkName: string;
+  checkSlug: string;
+  checkType: string;
+  /** The check's current status. */
+  checkStatus: string;
+  checkEnabled: boolean;
+  /** All the failed runs of the window; one run in one region counts for one. */
+  failureCount: number;
+  /** The most recent incident of the check open at some point in the window, null for a failure that opened none. */
+  incident: {
+    uid: string;
+    number: number;
+    state: 'active' | 'resolved' | (string & {});
+    [key: string]: unknown;
+  } | null;
+  /** The last 5 failed runs, newest first. */
+  failures: Array<RecentFailuresRun>;
+  [key: string]: unknown;
+}
+
+export interface RecentFailuresIncident {
+  uid: string;
+  number: number;
+  state: 'active' | 'resolved' | (string & {});
+  [key: string]: unknown;
+}
+
+export interface RecentFailuresResponse {
+  data: Array<RecentFailuresCheck>;
+  /** Number of checks with a failed run, before `limit`. */
+  total: number;
+  window: {
+    periodStartAfter: string;
+    hours: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+export interface RecentFailuresRun {
+  uid: string;
+  periodStart: string;
+  status: 'down' | 'timeout' | 'error' | (string & {});
+  failureReason?: string;
+  region?: string;
+  durationMs?: number;
+  [key: string]: unknown;
+}
+
 /** Recent updates timeline of a status page (including its "Show older updates" control). Replaced as a whole on update; null resets it. */
 export interface RecentUpdatesSettings {
   /** Hide the timeline on the public page and omit recentUpdates from the public payload (even with include=updates). RSS/Atom feeds and subscriber digests keep delivering updates. Default false. */
@@ -5512,6 +5572,7 @@ export interface StatusPage {
   historyDays: number;
   /** History window (24h, 7d, 30d, 90d) */
   historyPeriod: string;
+  /** Default language of the public page. Absent means unset: the public page follows the visitor's browser language. */
   language?: string;
   /** Whether incidents affecting this page's resources are published automatically as public incidents. FALSE on every page that existed before this feature shipped (the migration deliberately did not opt anyone in retroactively); TRUE by default on pages created since. */
   autoPublish?: boolean;
@@ -6213,7 +6274,7 @@ export interface TranslationEntry {
   [key: string]: unknown;
 }
 
-/** Hand-written text in other languages, keyed by UI language code (`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `pt-BR`, `pt-PT`). The literal `title` / `bodyMarkdown` stay the status page's own language, so the page's language is rejected as a key. An entry is complete or absent: an ... */
+/** Hand-written text in other languages, keyed by UI language code (`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `pt-BR`, `pt-PT`). The literal `title` / `bodyMarkdown` stay the status page's own language, so the page's language is rejected as a key. An entry is complete or ... */
 export type Translations = Record<string, TranslationEntry>;
 
 export interface UpdateChannelRequest {
@@ -6396,7 +6457,7 @@ export interface UpdateOrgSettingsRequest {
 
 /** Partial update. An absent field is left alone; an empty string clears it. */
 export interface UpdatePreferencesRequest {
-  /** en, fr, de, es, zh, ru, pl, ja, ko, it, pt-BR or pt-PT. A full BCP 47 tag (fr-FR) is stored as its language; Portuguese has two variants and a bare pt (or pt-AO) resolves to pt-PT. */
+  /** en, fr, de, es, zh, ru, pl, ja, ko, it, uk, pt-BR or pt-PT. A full BCP 47 tag (fr-FR) is stored as its language; Portuguese has two variants and a bare pt (or pt-AO) resolves to pt-PT. */
   locale?: string;
   /** IANA zone name. */
   timezone?: string;
@@ -6489,7 +6550,8 @@ export interface UpdateStatusPageRequest {
   /** Deprecated, use historyPeriod. Only read when historyPeriod is absent; a value outside 1..90 is `422 VALIDATION_ERROR`. */
   historyDays?: number;
   historyPeriod?: string;
-  language?: string;
+  /** The default language of the public page. A code (e.g. "fr", "pt-BR") sets it; null or "" clears it, and the page then follows the visitor's browser language; omitting the field leaves it unchanged. Messages the server writes itself (automatic incident text, subscriber emails) use this language, or ... */
+  language?: string | null;
   /** Turn automatic incident publication on or off for this page. Omit the field to leave it unchanged. */
   autoPublish?: boolean;
   /** Debounce before an incident becomes public. 0 is legal and publishes immediately. Omit the field to leave it unchanged; outside 0–86400 is a VALIDATION_ERROR. */
@@ -6696,6 +6758,7 @@ export interface UserPreferences {
     | 'ja'
     | 'ko'
     | 'it'
+    | 'uk'
     | 'pt-BR'
     | 'pt-PT'
     | (string & {});

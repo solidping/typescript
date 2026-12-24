@@ -252,6 +252,8 @@ import type {
   PublicIncidentListResponse,
   PublicationUpdate,
   PublishIncidentRequest,
+  RecentFailuresCheck,
+  RecentFailuresResponse,
   RefreshRequest,
   RefreshResponse,
   Region,
@@ -1004,6 +1006,12 @@ export const OPERATIONS = {
     queryParams: [],
   },
   exportMe: { method: 'GET', path: '/api/v1/auth/me/export', pathParams: [], queryParams: [] },
+  findTelegramChats: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/integrations/telegram-bot/find-chats',
+    pathParams: ['org'],
+    queryParams: [],
+  },
   finishPasskeyStepUp: {
     method: 'POST',
     path: '/api/v1/auth/passkeys/step-up/finish',
@@ -1893,6 +1901,12 @@ export const OPERATIONS = {
     path: '/api/v1/orgs/{org}/private-regions',
     pathParams: ['org'],
     queryParams: [],
+  },
+  listRecentFailures: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/checks/recent-failures',
+    pathParams: ['org'],
+    queryParams: ['q', 'status', 'type', 'checkGroupUid', 'labels', 'limit'],
   },
   listRegions: {
     method: 'GET',
@@ -3261,6 +3275,37 @@ export type ExportManifestResponse = Record<string, unknown>;
 
 export type ExportMeResponse = Record<string, unknown>;
 
+export type FindTelegramChatsBody = {
+  /** Only `bot_token` is read. */
+  settings?: Record<string, unknown>;
+  integrationUid?: string;
+  [key: string]: unknown;
+};
+
+export type FindTelegramChatsResponse = {
+  success: boolean;
+  botUsername?: string;
+  chats?: Array<{
+    /** Value for the `chat_id` setting */
+    id: string;
+    /** private, group, supergroup or channel */
+    type: string;
+    title: string;
+    [key: string]: unknown;
+  }>;
+  code?:
+    | 'TELEGRAM_CHAT_IS_BOT'
+    | 'TELEGRAM_CHAT_NOT_FOUND'
+    | 'TELEGRAM_BOT_BLOCKED'
+    | 'TELEGRAM_UNAUTHORIZED'
+    | 'TELEGRAM_RATE_LIMITED'
+    | 'TELEGRAM_UNREACHABLE'
+    | 'TELEGRAM_WEBHOOK_ACTIVE'
+    | (string & {});
+  error?: string;
+  [key: string]: unknown;
+};
+
 export type FinishPasskeyStepUpBody = {
   /** The sealed session returned by the begin call. */
   session: string;
@@ -4295,6 +4340,25 @@ export type ListPrivateRegionsResponse = {
 };
 
 export type ListPrivateRegionsItem = PrivateRegion;
+
+export type ListRecentFailuresQuery = {
+  /** Search on the check name and slug, as on the list endpoint. */
+  q?: string;
+  /** Filter by the current check status, as on the list endpoint (comma-separated). An unknown token is a 400 validation error. */
+  status?: string;
+  /** Filter by check types (comma-separated), as on the list endpoint. */
+  type?: string;
+  /** Keep the checks of this group and of its sub-groups; `none` keeps the ungrouped checks. */
+  checkGroupUid?: string;
+  /** Filter by labels (format key1:value1,key2:value2 for AND logic). */
+  labels?: string;
+  /** Number of checks returned. Above 50 is clamped to 50. */
+  limit?: number;
+};
+
+export type ListRecentFailuresResponse = RecentFailuresResponse;
+
+export type ListRecentFailuresItem = RecentFailuresCheck;
 
 export type ListRegionsResponse = OrgRegionListResponse;
 
