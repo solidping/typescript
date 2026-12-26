@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.0](https://github.com/solidping/typescript/compare/v0.10.0...v0.11.0) (2026-12-26)
+
+The client now follows the SolidPing API up to v0.78.1.
+
+### Features
+
+* **api:** sign-up: send the confirmation email of a pending sign-up again (`resendConfirmation`) ([#40](https://github.com/solidping/typescript/issues/40))
+* **api:** sign-in: the error codes `EMAIL_NOT_CONFIRMED` (the sign-up still waits for its email confirmation) and `LOCAL_LOGIN_DISABLED` (password login is switched off) are now part of the `Error` type ([#40](https://github.com/solidping/typescript/issues/40))
+* **api:** SolidPing API bumped from v0.78.0 to v0.78.1 ([#40](https://github.com/solidping/typescript/issues/40)) ([18aa37b](https://github.com/solidping/typescript/commit/18aa37b6ffdc1749dc1825d3de4b88620d9f5a65))
+
 ## [0.10.0](https://github.com/solidping/typescript/compare/v0.9.0...v0.10.0) (2026-12-24)
 
 The client now follows the SolidPing API up to v0.78.0.
