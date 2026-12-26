@@ -2668,6 +2668,8 @@ export interface Error {
     | 'INVALID_TOKEN'
     | 'INVALID_ORG'
     | 'INVALID_CREDENTIALS'
+    | 'EMAIL_NOT_CONFIRMED'
+    | 'LOCAL_LOGIN_DISABLED'
     | 'CHECK_HAS_ACTIVE_INCIDENTS'
     | 'INVITE_LOGIN_REQUIRED'
     | 'INVITE_EMAIL_MISMATCH'
@@ -5096,6 +5098,11 @@ export interface ReportScheduleListResponse {
 }
 
 export interface RequestPasswordResetRequest {
+  email: string;
+  [key: string]: unknown;
+}
+
+export interface ResendConfirmationRequest {
   email: string;
   [key: string]: unknown;
 }

@@ -266,6 +266,7 @@ import type {
   ReportSchedule,
   ReportScheduleListResponse,
   RequestPasswordResetRequest,
+  ResendConfirmationRequest,
   ResetCheckHistoryResponse,
   ResetPasswordRequest,
   RunNowResponse,
@@ -2191,6 +2192,12 @@ export const OPERATIONS = {
   requestPasswordReset: {
     method: 'POST',
     path: '/api/v1/auth/request-password-reset',
+    pathParams: [],
+    queryParams: [],
+  },
+  resendConfirmation: {
+    method: 'POST',
+    path: '/api/v1/auth/resend-confirmation',
     pathParams: [],
     queryParams: [],
   },
@@ -4703,6 +4710,10 @@ export type ReorderStatusPageSectionsBody = ReorderUidsRequest;
 export type RequestPasswordResetBody = RequestPasswordResetRequest;
 
 export type RequestPasswordResetResponse = MessageResponse;
+
+export type ResendConfirmationBody = ResendConfirmationRequest;
+
+export type ResendConfirmationResponse = MessageResponse;
 
 export type ResendSupportMessageResponse = SupportMessage;
 
