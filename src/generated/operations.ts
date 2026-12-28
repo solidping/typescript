@@ -29,6 +29,7 @@ import type {
   AdminUpdateUserResponse,
   AdminUserRow,
   AdminUsersListResponse,
+  AgentCheckRef,
   AgentToken,
   AgentTokenCreated,
   AgentTokenList,
@@ -977,6 +978,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  endMaintenanceWindow: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/maintenance-windows/{uid}/end',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
   exchangeHandoffCode: {
     method: 'POST',
     path: '/api/v1/auth/handoff/exchange',
@@ -1658,6 +1665,7 @@ export const OPERATIONS = {
       'internal',
       'sample',
       'goneFromSource',
+      'agentUid',
       'template',
       'sort',
     ],
@@ -1753,7 +1761,7 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/api/v1/orgs/{org}/incidents',
     pathParams: ['org'],
-    queryParams: ['checkUid', 'state', 'kind', 'cursor', 'order', 'size', 'with'],
+    queryParams: ['checkUid', 'state', 'kind', 'quiet', 'cursor', 'order', 'size', 'with'],
   },
   listIntegrationIdentities: {
     method: 'GET',
@@ -2073,6 +2081,12 @@ export const OPERATIONS = {
     pathParams: [],
     queryParams: [],
   },
+  moveAgentChecks: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/agents/{uid}/move-checks',
+    pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
   orgEventFeed: {
     method: 'GET',
     path: '/api/v1/org-feeds/{secret}/feed.xml',
@@ -2127,6 +2141,12 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/api/v1/orgs/{org}/membership-requests/{uid}/reject',
     pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  relayThroughAgent: {
+    method: 'GET',
+    path: '/api/v1/agent/relay',
+    pathParams: [],
     queryParams: [],
   },
   releaseAdminEntitlements: {
@@ -2970,7 +2990,10 @@ export type BulkUpdateChecksResponse = {
   skipped: Array<{
     uid: string;
     slug?: string;
-    reason: 'not_found' | 'read_only' | 'rejected' | 'error' | (string & {});
+    /** `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, or already depends on the parent of `changes.dependsOn`, nothing to write. */
+    reason: 'not_found' | 'read_only' | 'rejected' | 'error' | 'unchanged' | (string & {});
+    /** Only on some checks `rejected` by `changes.dependsOn`: the check is the parent itself, or the dependency would close a cycle. */
+    code?: 'DEPENDENCY_SELF' | 'DEPENDENCY_CYCLE' | (string & {});
     message?: string;
     [key: string]: unknown;
   }>;
@@ -3253,6 +3276,8 @@ export type DownloadTemplateDocumentResponse = TemplateDocument;
 export type DraftIncidentPostmortemResponse = IncidentDetail;
 
 export type EnableOncallIcalFeedResponse = OncallIcalFeedResponse;
+
+export type EndMaintenanceWindowResponse = MaintenanceWindow;
 
 export type ExchangeHandoffCodeBody = HandoffExchangeRequest;
 
@@ -3968,6 +3993,8 @@ export type ListChecksQuery = {
   sample?: 'true' | 'false' | (string & {});
   /** "true" keeps the checks promoted from a thing that is gone from the source check that listed it (it missed `discovery.goneAfter` listings in a row). Such a check keeps running. Absent or "false" does not filter; any other value is a `VALIDATION_ERROR`. */
   goneFromSource?: 'true' | 'false' | (string & {});
+  /** Keeps the checks that only run on this agent. A value that is not a uuid is a `VALIDATION_ERROR`. */
+  agentUid?: string;
   /** "true" lists the check templates only. Absent or "false" leaves the templates out: a template never runs and is not a monitored check. Any other value is a `VALIDATION_ERROR`. */
   template?: 'true' | 'false' | (string & {});
   /** Opt-in ordering. "group" orders by group sortOrder ascending with ungrouped checks last, then created_at descending within a bucket — matching the dashboard's display order. "targetHost" orders by the derived targetHost ascending (case-sensitive, byte/codepoint order — e.g. "Zebra.example.com" ... */
@@ -4137,6 +4164,8 @@ export type ListIncidentsQuery = {
   state?: string;
   /** Filter by incident kind, comma-separated: "check" (an outage), "degraded" (intermittence or latency) and/or "slo_burn" (an SLO error-budget burn alert), e.g. "check,degraded". Absent or empty means every kind. Any other value answers 400 VALIDATION_ERROR. */
   kind?: string;
+  /** Quiet incidents, those of a check with `quietIncidents`: `exclude` (default) leaves them out, `include` lists them with the others, `only` lists nothing else. Any other value answers 400 VALIDATION_ERROR. */
+  quiet?: 'exclude' | 'include' | 'only' | (string & {});
   /** Opaque keyset cursor; pass the previous response's `pagination.cursor` back verbatim. A cursor that cannot be parsed starts from the first page. With `order=asc` it means "strictly after this row" and the response always carries a cursor for its last row, even on the last page (an empty page ... */
   cursor?: string;
   /** Sort order on `(started_at, uid)`. `desc` (default) is newest first. `asc` is oldest first and only returns incidents older than 5 seconds (settle window), so a consumer sees a row at most 5 s late and never skips one. `asc` lists new incidents only: changes to existing incidents (acked, resolved, ... */
@@ -4645,6 +4674,20 @@ export type LogoutResponseType = LogoutResponse;
 export type MigrateRegionBody = RegionMigrationRequest;
 
 export type MigrateRegionResponse = RegionMigrationReport;
+
+export type MoveAgentChecksBody = {
+  /** An active agent of the same location, or `null` for any agent. */
+  toAgentUid: string | null;
+  [key: string]: unknown;
+};
+
+export type MoveAgentChecksResponse = {
+  /** How many checks were moved. */
+  count: number;
+  /** The moved checks whose secrets the target cannot read yet. They do not run until another agent of the location shared them, or they are entered again. */
+  cannotReadSecrets: Array<AgentCheckRef>;
+  [key: string]: unknown;
+};
 
 export type PatchEntitlementsBody = SetEntitlementsRequest;
 
