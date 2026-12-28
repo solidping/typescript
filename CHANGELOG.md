@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.12.0](https://github.com/solidping/typescript/compare/v0.11.0...v0.12.0) (2026-12-28)
+
+The client now follows the SolidPing API up to v0.79.0.
+
+**Breaking (types):** a one-time maintenance window can now be open-ended, so `endAt` is `string | null` in `MaintenanceWindow` and `MaintenanceWindowOccurrence`. Code that reads it as a `string` has to handle `null`.
+
+### Features
+
+* **api:** maintenance windows: create an open-ended one-time window (`endAt` is optional in `CreateMaintenanceWindowRequest`), clear the end of an existing one (`endAt: null` in `UpdateMaintenanceWindowRequest`) and end it now (`endMaintenanceWindow`) ([#43](https://github.com/solidping/typescript/issues/43))
+* **api:** checks: run a check on one agent of a private location (`agentUid`, with the `agent` it runs on), filter the checks by agent (`agentUid`), and move the checks of an agent to another one (`moveAgentChecks`) ([#43](https://github.com/solidping/typescript/issues/43))
+* **api:** checks: detect a check that answers much slower than usual, without choosing a threshold (`slowAuto`, with the usual response time per region in `slowBaseline`) ([#43](https://github.com/solidping/typescript/issues/43))
+* **api:** checks: alert without a listed incident (`quietIncidents`); the incident list leaves these incidents out unless `quiet` is `include` or `only` ([#43](https://github.com/solidping/typescript/issues/43))
+* **api:** checks: add or remove integrations (`integrations`) and add a dependency (`dependsOn`) on several checks at once in `BulkCheckChanges`; a skipped check can have the reason `unchanged` and a `code` ([#43](https://github.com/solidping/typescript/issues/43))
+* **api:** checks: new type `reputation`; `CheckTypeInfo` gives the default confirmation period of a type (`defaultConfirmationPeriodSeconds`) and whether discovery can create checks from labels (`autoCreateFromLabels`) ([#43](https://github.com/solidping/typescript/issues/43))
+* **api:** agents: see when and why an agent started (`startedAt`, `startReason`), the networks it may reach (`lanAccess`) and how many checks only run on it (`dedicatedChecks`); `Region` lists its active agents (`agents`) and `PrivateRegion` the checks that look at the agent's own machine (`localChecks`) ([#43](https://github.com/solidping/typescript/issues/43))
+* **api:** SolidPing API bumped from v0.78.1 to v0.79.0; it also adds `relayThroughAgent`, an internal WebSocket endpoint for SolidPing's own workers ([#43](https://github.com/solidping/typescript/issues/43)) ([bb7ac96](https://github.com/solidping/typescript/commit/bb7ac96d70bc4c56bad64764bccb0fa7f4994323))
+
 ## [0.11.0](https://github.com/solidping/typescript/compare/v0.10.0...v0.11.0) (2026-12-26)
 
 The client now follows the SolidPing API up to v0.78.1.
