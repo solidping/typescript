@@ -1,5 +1,5 @@
 # renovate: datasource=github-releases depName=solidping/solidping
-SOLIDPING_VERSION = v0.78.1
+SOLIDPING_VERSION = v0.79.0
 
 # The container image tag has no leading "v".
 SOLIDPING_IMAGE = ghcr.io/solidping/solidping:$(patsubst v%,%,$(SOLIDPING_VERSION))

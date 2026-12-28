@@ -406,6 +406,33 @@ export interface AdminUsersListResponse {
   [key: string]: unknown;
 }
 
+export interface AgentCheckRef {
+  uid: string;
+  slug?: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
+/** What the agent says it is. Null for an agent that predates it. */
+export interface AgentDescription {
+  /** The device it runs on, for an agent that is one */
+  device?: string;
+  software?: string;
+  /** The check types it runs itself. Null means all of them */
+  checkTypes?: Array<string> | null;
+  /** `relay` when the checks of a server can go through it */
+  capabilities?: Array<string> | null;
+  /** What it connects to for the checks of a server. The list is edited on the agent itself, never through this API. */
+  relay?: {
+    /** Addresses, names or CIDR ranges, with an optional port: `192.168.1.0/24:5432` */
+    allow: Array<string>;
+    /** How many connections it holds at once */
+    maxStreams?: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
 export interface AgentToken {
   uid: string;
   name: string;
@@ -647,8 +674,24 @@ export interface BulkCheckChanges {
   regionPool?: Array<string>;
   confirmationPeriodSeconds?: number;
   recoveryPeriodSeconds?: number;
+  /** The one agent the checks run on; `null` is any agent of their location. */
+  agentUid?: string | null;
   /** `false` keeps the samples as ordinary checks. `true` is refused. */
   sample?: boolean;
+  /** Notification integrations to add to and remove from every listed check. Not a field of the single-check PATCH (one check uses `/checks/{checkUid}/integrations`). Relative: the other integrations of each check, and the per-check settings of one already there, are untouched. A check that needs no ... */
+  integrations?: {
+    add?: Array<string>;
+    remove?: Array<string>;
+    [key: string]: unknown;
+  };
+  /** One parent check to add to every listed check. Not a field of the single-check PATCH (one check uses `/checks/{checkUid}/dependencies`). Relative: the other parents of each check are untouched. A check that already depends on this parent is `skipped` as `unchanged`, whatever the kind and the ... */
+  dependsOn?: {
+    /** UID or slug of the parent check. */
+    parentCheckUid: string;
+    kind: 'hard' | 'soft' | (string & {});
+    description?: string;
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 }
 
@@ -803,6 +846,7 @@ export interface Check {
     | 'sleep'
     | 'lan-scan'
     | 'pterodactyl'
+    | 'reputation'
     | (string & {});
   /** Check-specific configuration; the fields accepted depend on `type`. HTTP checks additionally accept `verifySsl` (boolean, default true — set false to skip TLS certificate verification), `followRedirects` (boolean, default true — set false to stop at the first response instead of following ... */
   config?: Record<string, unknown>;
@@ -877,6 +921,9 @@ export interface Check {
   /** Per-check path-trace policy. When a network-reachability failure (connect timeout, refusal, ICMP loss, TLS handshake stall) opens or reopens an incident for this check, an MTR-style traceroute is captured and attached. `inherit` defers to the organization default (itself on unless an admin turned ... */
   tracerouteOnFailure?: 'inherit' | 'on' | 'off' | (string & {});
   failQuorum?: FailQuorum;
+  /** The one agent of the private location the check runs on, absent for any agent. No other agent takes over when it is offline: the check then shows no data. */
+  agentUid?: string | null;
+  agent?: CheckAgent;
   /** What failQuorum resolves to for the check's current regions: how many of them must be failing, for the confirmation period, before the check is down. Omitted for passive checks (no regions). */
   effectiveFailQuorum?: number;
   regionalIssue?: RegionalIssue;
@@ -887,14 +934,20 @@ export interface Check {
   degradedFailures?: number;
   /** Window of the failure rule, counted in countable probes (not seconds). Always the resolved value, never null. */
   degradedFailuresWindow?: number;
-  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Always the resolved value, never null. */
+  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Always the resolved value, never null. */
   degradedSlow?: number;
   /** Window of the slow rule, counted in countable probes. Always the resolved value, never null. */
   degradedSlowWindow?: number;
-  /** Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point. */
+  /** Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. */
   slowThresholdMs?: number;
+  /** The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. New checks are on; every check that predates the field is ... */
+  slowAuto?: boolean;
+  /** What the automatic slow rule currently compares each region with. Read-only, refreshed about once an hour. Empty while learning (a region needs 20 successful probes in the last 24 hours) and when `slowAuto` is false. */
+  slowBaseline?: Array<SlowBaselineRegion>;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
+  quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies at save time, so results and incidents carry the flipped status while the raw verdict stays available in the result output. ... */
   inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off (constant recovery period). */
@@ -918,6 +971,14 @@ export interface Check {
   createdAt?: string;
   updatedAt?: string;
   scheduling?: CheckScheduling;
+  [key: string]: unknown;
+}
+
+/** The agent a check runs on, read-only. */
+export interface CheckAgent {
+  uid: string;
+  name: string;
+  status: 'online' | 'offline' | 'revoked' | 'deleted' | (string & {});
   [key: string]: unknown;
 }
 
@@ -1199,6 +1260,7 @@ export interface CheckListItem {
     | 'sleep'
     | 'lan-scan'
     | 'pterodactyl'
+    | 'reputation'
     | (string & {});
   /** Check-specific configuration; the fields accepted depend on `type`. HTTP checks additionally accept `verifySsl` (boolean, default true — set false to skip TLS certificate verification), `followRedirects` (boolean, default true — set false to stop at the first response instead of following ... */
   config?: Record<string, unknown>;
@@ -1273,6 +1335,9 @@ export interface CheckListItem {
   /** Per-check path-trace policy. When a network-reachability failure (connect timeout, refusal, ICMP loss, TLS handshake stall) opens or reopens an incident for this check, an MTR-style traceroute is captured and attached. `inherit` defers to the organization default (itself on unless an admin turned ... */
   tracerouteOnFailure?: 'inherit' | 'on' | 'off' | (string & {});
   failQuorum?: FailQuorum;
+  /** The one agent of the private location the check runs on, absent for any agent. No other agent takes over when it is offline: the check then shows no data. */
+  agentUid?: string | null;
+  agent?: CheckAgent;
   /** What failQuorum resolves to for the check's current regions: how many of them must be failing, for the confirmation period, before the check is down. Omitted for passive checks (no regions). */
   effectiveFailQuorum?: number;
   regionalIssue?: RegionalIssue;
@@ -1283,14 +1348,20 @@ export interface CheckListItem {
   degradedFailures?: number;
   /** Window of the failure rule, counted in countable probes (not seconds). Always the resolved value, never null. */
   degradedFailuresWindow?: number;
-  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Always the resolved value, never null. */
+  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Always the resolved value, never null. */
   degradedSlow?: number;
   /** Window of the slow rule, counted in countable probes. Always the resolved value, never null. */
   degradedSlowWindow?: number;
-  /** Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point. */
+  /** Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. */
   slowThresholdMs?: number;
+  /** The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. New checks are on; every check that predates the field is ... */
+  slowAuto?: boolean;
+  /** What the automatic slow rule currently compares each region with. Read-only, refreshed about once an hour. Empty while learning (a region needs 20 successful probes in the last 24 hours) and when `slowAuto` is false. */
+  slowBaseline?: Array<SlowBaselineRegion>;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
+  quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies at save time, so results and incidents carry the flipped status while the raw verdict stays available in the result output. ... */
   inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off (constant recovery period). */
@@ -1439,14 +1510,18 @@ export interface CheckTypeInfo {
   minPeriodSeconds?: number;
   maxPeriodSeconds?: number;
   defaultPeriodSeconds?: number;
-  /** The type can run through a tunnel — an ssh or socks5 check, possibly chained (`tunnelCheckUid`). */
+  /** Confirmation period a check of this type is created with when the request omits it. Absent: the usual default (120). */
+  defaultConfirmationPeriodSeconds?: number;
+  /** The type can run through a tunnel — an ssh check, a socks5 check or the monitor of a private location whose agent relays connections, possibly chained (`tunnelCheckUid`). */
   supportsTunnel?: boolean;
   /** The type lists what its target holds (a docker check lists its containers) and accepts the `discovery` config key. */
   supportsDiscovery?: boolean;
   /** Default of `discovery.goneAfter` for the type. Absent on a type without discovery. */
   defaultGoneAfter?: number;
-  /** The listings of the type can create checks (`discovery.autoCreate` and `discovery.address`). */
+  /** The listings of the type can create checks (`discovery.autoCreate`). */
   supportsAutoCreate?: boolean;
+  /** `discovery.autoCreate` also accepts `labeled`, and `discovery.address` is available: what the type lists carries `solidping.*` labels. Otherwise only `off` and `all` are accepted. */
+  autoCreateFromLabels?: boolean;
   /** The type honours the shared `ipVersion` key (auto/ipv4/ipv6). */
   supportsIpVersion?: boolean;
   /** The type's config accepts a local Unix socket target in place of a host and port (e.g. `socket` for tcp). */
@@ -1531,6 +1606,7 @@ export interface CheckVersionSnapshot {
   regionCount?: number;
   regionPool?: Array<string>;
   failQuorum?: string;
+  agentUid?: string;
   enabled?: boolean;
   period?: string;
   labels?: Record<string, string>;
@@ -1665,6 +1741,8 @@ export interface CreateCheckFromTemplateRequest {
   /** Per-check path-trace policy (see the Check schema). `inherit` puts the check back under the organization default. Omit to leave unchanged. */
   tracerouteOnFailure?: 'inherit' | 'on' | 'off' | (string & {});
   failQuorum?: FailQuorum;
+  /** The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` or absent is any agent of the location. */
+  agentUid?: string | null;
   /** Check name (auto-generated from URL if not provided) */
   name?: string;
   /** URL-friendly identifier (auto-generated from URL if not provided) */
@@ -1725,6 +1803,7 @@ export interface CreateCheckFromTemplateRequest {
     | 'sleep'
     | 'lan-scan'
     | 'pterodactyl'
+    | 'reputation'
     | (string & {});
   /** Check-specific configuration (e.g., url, port, timeout). HTTP checks additionally accept `verifySsl` and `followRedirects` (both booleans, default true), `httpVersion` ("1.1", "2" or "3"), `capture_failure_response` and `reuseConnections` (booleans, default false) — see the Check schema above for ... */
   config: Record<string, unknown>;
@@ -1752,14 +1831,18 @@ export interface CreateCheckFromTemplateRequest {
   degradedFailures?: number;
   /** Window of the failure rule, counted in countable probes (not seconds). Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, the default of 5 otherwise); send both together ... */
   degradedFailuresWindow?: number;
-  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this ... */
+  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it ... */
   degradedSlow?: number;
   /** Window of the slow rule, counted in countable probes. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, the default of 3 otherwise). */
   degradedSlowWindow?: number;
-  /** Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point. */
+  /** Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and ... */
   slowThresholdMs?: number;
+  /** The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. Defaults to true, or to false when `slowThresholdMs` is sent. ... */
+  slowAuto?: boolean;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
+  quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false. Note that a timeout counts as healthy (reports up) on an inverted check. */
   inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off (constant recovery). */
@@ -1796,6 +1879,8 @@ export interface CreateCheckRequest {
   /** Per-check path-trace policy (see the Check schema). `inherit` puts the check back under the organization default. Omit to leave unchanged. */
   tracerouteOnFailure?: 'inherit' | 'on' | 'off' | (string & {});
   failQuorum?: FailQuorum;
+  /** The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` or absent is any agent of the location. */
+  agentUid?: string | null;
   /** Check name (auto-generated from URL if not provided) */
   name?: string;
   /** URL-friendly identifier (auto-generated from URL if not provided) */
@@ -1856,6 +1941,7 @@ export interface CreateCheckRequest {
     | 'sleep'
     | 'lan-scan'
     | 'pterodactyl'
+    | 'reputation'
     | (string & {});
   /** Check-specific configuration (e.g., url, port, timeout). HTTP checks additionally accept `verifySsl` and `followRedirects` (both booleans, default true), `httpVersion` ("1.1", "2" or "3"), `capture_failure_response` and `reuseConnections` (booleans, default false) — see the Check schema above for ... */
   config: Record<string, unknown>;
@@ -1883,14 +1969,18 @@ export interface CreateCheckRequest {
   degradedFailures?: number;
   /** Window of the failure rule, counted in countable probes (not seconds). Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, the default of 5 otherwise); send both together ... */
   degradedFailuresWindow?: number;
-  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this ... */
+  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it ... */
   degradedSlow?: number;
   /** Window of the slow rule, counted in countable probes. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, the default of 3 otherwise). */
   degradedSlowWindow?: number;
-  /** Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point. */
+  /** Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and ... */
   slowThresholdMs?: number;
+  /** The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. Defaults to true, or to false when `slowThresholdMs` is sent. ... */
+  slowAuto?: boolean;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
+  quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false. Note that a timeout counts as healthy (reports up) on an inverted check. */
   inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off (constant recovery). */
@@ -1955,7 +2045,8 @@ export interface CreateMaintenanceWindowRequest {
   title: string;
   description?: string;
   startAt: string;
-  endAt: string;
+  /** When the window ends. Required for recurring windows (daily/weekly/monthly) and must be after startAt; omit for a one-time window to make it open-ended (null endAt). */
+  endAt?: string | null;
   /** One of: none, daily, weekly, monthly */
   recurrence?: string;
   recurrenceEnd?: string;
@@ -2063,6 +2154,7 @@ export interface CreateStatusPageEndpointSubscriberRequest {
 }
 
 export interface CreateStatusPageRequest {
+  /** Must contain at least one character that is not a space. */
   name: string;
   /** URL-friendly identifier, unique within the organization. Omit it (or send "") to have one derived from `name`, disambiguated with a numeric suffix on collision. A slug you supply is never renamed: a collision returns VALIDATION_ERROR instead. */
   slug?: string;
@@ -3223,6 +3315,8 @@ export interface IncidentDetail {
   failureCount?: number;
   /** The check's flap count at the moment this incident opened or last reopened — a snapshot, not a live value. 0 (omitted) means it opened at the base level, not escalated by the adaptive-recovery flapping layer. */
   flapLevel?: number;
+  /** True for an incident of a check with `quietIncidents` when it opened: it alerted, but it is not listed by default, not escalated and not published. Omitted when false. */
+  quiet?: boolean;
   title?: string;
   titleI18n?: LocalizedText;
   description?: string;
@@ -3784,7 +3878,8 @@ export interface MaintenanceWindow {
   title: string;
   description?: string;
   startAt: string;
-  endAt: string;
+  /** When the window ends. null means open-ended (runs until ended manually; one-time windows only, via the end endpoint). */
+  endAt: string | null;
   /** One of: none, daily, weekly, monthly */
   recurrence: string;
   recurrenceEnd?: string;
@@ -3822,7 +3917,8 @@ export interface MaintenanceWindowListResponse {
 
 export interface MaintenanceWindowOccurrence {
   startAt: string;
-  endAt: string;
+  /** null for an open-ended occurrence. */
+  endAt: string | null;
   [key: string]: unknown;
 }
 
@@ -4403,8 +4499,31 @@ export interface OrgAgent {
   name: string;
   region: string;
   fingerprint?: string;
+  /** `active`, `revoked`, or `deleted` for a deleted agent that checks still only run on. */
   status: string;
+  /** How many checks only run on this agent. */
+  dedicatedChecks?: number;
   version: string | null;
+  /** When the agent started. Absent when it did not report it */
+  startedAt?: string;
+  /** Why the agent started, as it reported it. Absent when it did not */
+  startReason?:
+    | 'power-on'
+    | 'restart'
+    | 'update'
+    | 'crash'
+    | 'watchdog'
+    | 'brownout'
+    | 'unknown'
+    | (string & {});
+  /** What the checks of this agent may reach. It is set on the agent (`SP_AGENT_ALLOWED_NETWORKS`) and only reported here. Null when the agent did not report it (an older agent). */
+  lanAccess?: {
+    /** `list` reaches what `networks` lists and nothing else. `default-all` reaches every network without the operator having chosen it: an agent enrolled before the setting existed. */
+    mode: 'all' | 'list' | 'default-all' | (string & {});
+    /** For the `list` mode: networks in CIDR notation, `public` (the internet) and `private` (every private network) */
+    networks: Array<string>;
+    [key: string]: unknown;
+  } | null;
   versionPinned: boolean;
   versionSupported: boolean;
   outdated: boolean;
@@ -4655,6 +4774,8 @@ export interface PrivateRegion {
   onlineAgentCount: number;
   /** online (every active agent online), degraded (some), offline (none) or empty (no active agent). */
   state: 'online' | 'degraded' | 'offline' | 'empty' | (string & {});
+  /** The checks of this region that look at the agent's own machine (a local Docker socket, `localhost`, a `host` or `systemd` check) while any agent may run them. */
+  localChecks?: Array<AgentCheckRef>;
   /** The check watching this region, when it has one. */
   livenessMonitor?: {
     uid?: string;
@@ -4953,6 +5074,13 @@ export interface Region {
   status?: 'online' | 'offline' | (string & {});
   /** Present when `status` is `offline`: the last time a worker of the region was seen, which is when it actually stopped. */
   offlineSince?: string;
+  /** Private locations on `GET /api/v1/orgs/{org}/regions` only: the active agents a check can run on (`agentUid`). */
+  agents?: Array<{
+    uid: string;
+    name: string;
+    online: boolean;
+    [key: string]: unknown;
+  }>;
   [key: string]: unknown;
 }
 
@@ -5536,6 +5664,19 @@ export interface SigningKeysResponse {
   [key: string]: unknown;
 }
 
+/** The usual response time of a check in one region. */
+export interface SlowBaselineRegion {
+  /** The region, empty when the probes carry none. */
+  region: string;
+  /** Median response time over the last 24 hours, in milliseconds. */
+  usualMs: number;
+  /** A probe that takes longer than this counts as slow, in milliseconds. */
+  limitMs: number;
+  /** How many successful probes the median stands on. */
+  samples: number;
+  [key: string]: unknown;
+}
+
 /** Tallies the page's resources per overallStatus category. */
 export interface StatusCounts {
   operational: number;
@@ -6034,6 +6175,19 @@ export interface SystemWorker {
   minVersion: string;
   lastSeenAt?: string;
   online: boolean;
+  /** When the agent started. Absent when it did not report it */
+  startedAt?: string;
+  /** Why the agent started, as it reported it. Absent when it did not */
+  startReason?:
+    | 'power-on'
+    | 'restart'
+    | 'update'
+    | 'crash'
+    | 'watchdog'
+    | 'brownout'
+    | 'unknown'
+    | (string & {});
+  description?: AgentDescription;
   /** The agent behind the row, agent kinds only */
   agentUid?: string;
   /** Where the agent runs (kubernetes, docker, podman, binary), agents only */
@@ -6311,6 +6465,8 @@ export interface UpdateCheckRequest {
   /** Per-check path-trace policy (see the Check schema). `inherit` puts the check back under the organization default. Omit to leave unchanged. */
   tracerouteOnFailure?: 'inherit' | 'on' | 'off' | (string & {});
   failQuorum?: FailQuorum;
+  /** The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` puts the check back to any agent, absent leaves it unchanged. A region change the stored agent does not fit is refused unless the same request ... */
+  agentUid?: string | null;
   name?: string;
   slug?: string;
   /** Optional documentation about the check */
@@ -6345,14 +6501,18 @@ export interface UpdateCheckRequest {
   degradedFailures?: number;
   /** Window of the failure rule, counted in countable probes (not seconds). Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, otherwise the check's stored value, or the default of 5) — shrinking the window alone ... */
   degradedFailuresWindow?: number;
-  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, otherwise ... */
+  /** Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE ... */
   degradedSlow?: number;
   /** Window of the slow rule, counted in countable probes. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, otherwise the check's stored value, or the default of 3). */
   degradedSlowWindow?: number;
-  /** Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point. Omit to leave unchanged. */
+  /** Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and ... */
   slowThresholdMs?: number;
+  /** The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. `true` resets `slowThresholdMs` to 0, and together with a ... */
+  slowAuto?: boolean;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. Omit to leave unchanged. */
   degradedEnabled?: boolean;
+  /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
+  quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies from the next saved result; existing history keeps its meaning. Omit to leave unchanged. */
   inverted?: boolean;
   /** Each flap multiplies the required recovery time by this factor. 1 = off. Omit to leave unchanged. */
@@ -6394,7 +6554,8 @@ export interface UpdateMaintenanceWindowRequest {
   title?: string;
   description?: string;
   startAt?: string;
-  endAt?: string;
+  /** New end. Omit to keep the current one; null clears it (open-ended, one-time windows only); a value must be after startAt. */
+  endAt?: string | null;
   recurrence?: string;
   recurrenceEnd?: string;
   /** Replaces the published-on pages when present (an empty list unpublishes); omit to keep them. */
@@ -6543,6 +6704,7 @@ export interface UpdateSeverityRequest {
 }
 
 export interface UpdateStatusPageRequest {
+  /** Must contain at least one character that is not a space. */
   name?: string;
   slug?: string;
   description?: string;
@@ -6651,11 +6813,15 @@ export interface UpdateTeamRequest {
 export interface UpsertCheckRequest {
   /** Re-notify the check's channels every this many seconds while an incident stays open and unacknowledged (`incident.reminder`). `null` inherits the organization default, `0` turns reminders off, otherwise 900 to 86400 (15 minutes to 24 hours). Any other value is a `VALIDATION_ERROR`. Sent explicitly ... */
   reminderIntervalSeconds?: number | null;
+  /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
+  quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false on create; on update the flip applies from the next saved result. Omit to leave unchanged. Note that a timeout counts as healthy ... */
   inverted?: boolean;
   /** Per-check path-trace policy (see the Check schema). Sent explicitly by import/apply so a manifest that says `inherit` moves a check back off an explicit override rather than leaving it. */
   tracerouteOnFailure?: 'inherit' | 'on' | 'off' | (string & {});
   failQuorum?: FailQuorum;
+  /** The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` puts the check back to any agent, absent leaves it unchanged. */
+  agentUid?: string | null;
   /** Check name (auto-generated from URL if not provided) */
   name?: string;
   /** Optional documentation about the check */
@@ -6714,6 +6880,7 @@ export interface UpsertCheckRequest {
     | 'sleep'
     | 'lan-scan'
     | 'pterodactyl'
+    | 'reputation'
     | (string & {});
   /** Check-specific configuration. HTTP checks additionally accept `verifySsl` and `followRedirects` (both booleans, default true), `httpVersion` ("1.1", "2" or "3"), `capture_failure_response` and `reuseConnections` (booleans, default false) — see the Check schema above for details. */
   config: Record<string, unknown>;
@@ -6811,6 +6978,8 @@ export interface ValidateCheckRequest {
   regionCount?: number;
   regionPool?: Array<string>;
   failQuorum?: FailQuorum;
+  /** The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` or absent is any agent of the location. Warnings on it carry a `code`: `AGENT_CHOICE_SUGGESTED`, `AGENT_CANNOT_RUN_TYPE`, `AGENT_NO_ICMP`, ... */
+  agentUid?: string | null;
   /** Proposed execution interval (`HH:MM:SS` or a Go duration). Optional; when absent, neither the per-type period bounds nor the checks-per-minute projection are evaluated. */
   period?: string;
   /** Proposed enabled state; absent means enabled. A disabled check is scheduled nowhere and can never push the organization over its checks-per-minute cap. */
