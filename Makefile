@@ -2,7 +2,7 @@
 SOLIDPING_VERSION = v0.78.1
 
 # The container image tag has no leading "v".
-SOLIDPING_IMAGE = ghcr.io/fclairamb/solidping:$(patsubst v%,%,$(SOLIDPING_VERSION))
+SOLIDPING_IMAGE = ghcr.io/solidping/solidping:$(patsubst v%,%,$(SOLIDPING_VERSION))
 SPEC_URL = https://raw.githubusercontent.com/solidping/solidping/$(SOLIDPING_VERSION)/server/internal/app/openapi/openapi.yaml
 TEST_PORT ?= 4000
 
