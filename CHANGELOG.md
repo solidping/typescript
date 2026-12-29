@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/solidping/typescript/compare/v0.12.0...v0.13.0) (2026-12-29)
+
+The client now follows the SolidPing API up to v0.79.1. No operation or type changes: only the documentation of a field does.
+
+### Features
+
+* **api:** SolidPing API bumped from v0.79.0 to v0.79.1; the documentation of `regions` in `UpdateCheckRequest` now says how to make a check that runs in a private location automatic: send an empty `regions` list and `placement: 'auto'` together ([#45](https://github.com/solidping/typescript/issues/45)) ([ce8b41f](https://github.com/solidping/typescript/commit/ce8b41f694e32653c19a1205570c7b15117cda85))
+
 ## [0.12.0](https://github.com/solidping/typescript/compare/v0.11.0...v0.12.0) (2026-12-28)
 
 The client now follows the SolidPing API up to v0.79.0.
