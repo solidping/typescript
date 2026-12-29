@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/solidping/typescript/compare/v0.12.0...v0.13.0) (2026-12-29)
+
+
+### Features
+
+* **api:** update dependency solidping/solidping to v0.79.1 ([#45](https://github.com/solidping/typescript/issues/45)) ([ce8b41f](https://github.com/solidping/typescript/commit/ce8b41f694e32653c19a1205570c7b15117cda85))
+
 ## [0.12.0](https://github.com/solidping/typescript/compare/v0.11.0...v0.12.0) (2026-12-28)
 
 The client now follows the SolidPing API up to v0.79.0.
