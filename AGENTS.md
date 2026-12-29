@@ -10,7 +10,7 @@ generation pipeline, Makefile and CI layout where the language allows it.
 ## Rules
 
 - Types and operations are generated from SolidPing's `openapi.yaml`, downloaded at the tag in
-  `Makefile` (`SOLIDPING_VERSION`, bumped by Renovate). The client, resource attributes,
+  `openapi/version.mk` (`SOLIDPING_VERSION`, bumped by Renovate). The client, resource attributes,
   pagination, retries and errors are a thin hand-written layer on top. Generated code is
   committed and never edited by hand: change the generator or its config, then regenerate.
 - Node 24 minimum, also runs on Deno and Bun. Server side only (a token does not belong in a browser).
@@ -20,7 +20,8 @@ generation pipeline, Makefile and CI layout where the language allows it.
 - Own semver, own changelog, release-please (`release-type: node`). PR titles are conventional
   commits (the squash commit subject).
 - A SolidPing bump releases the SDK only when the generated code changes: release-please ignores
-  commits that touch only `Makefile` and `openapi/` (`exclude-paths`). Never put the server version
+  commits that touch only `openapi/` (`exclude-paths`, which matches directories, never a single
+  file: keep the version in `openapi/version.mk`). Never put the server version
   in a generated file.
 - Releases publish to npm by trusted publishing (`release-please.yml`, environment `npm`), with
   provenance: no token anywhere.

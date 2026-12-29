@@ -1,4 +1,5 @@
-# A Renovate PR that bumps SOLIDPING_VERSION (label `solidping-bump`) only changes the Makefile.
+# A Renovate PR that bumps SOLIDPING_VERSION (label `solidping-bump`) only changes
+# openapi/version.mk.
 # Regenerate the code from the new spec and push it to the PR branch, so the tests of ci.yml run
 # the regenerated code against the server image of the same version. When nothing changed, the PR
 # stays a plain version bump.
