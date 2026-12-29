@@ -6479,7 +6479,7 @@ export interface UpdateCheckRequest {
   /** Close the check's open incidents (outage and degraded) in the same request, with resolution type `check_disabled`, so they do not stay open on a check that no longer runs. Only valid together with `enabled: false`; otherwise a `VALIDATION_ERROR`. Defaults to false: incidents stay open. */
   resolveOpenIncidents?: boolean;
   period?: string;
-  /** A non-empty list pins the check to exactly these regions. An empty list puts the check back on the default placement (automatic, unless the organization's `default_regions` names a private location). Omit to leave the placement alone. */
+  /** A non-empty list pins the check to exactly these regions. An empty list puts the check back on the default placement (automatic, unless the organization's `default_regions` names a private location). Omit to leave the placement alone. A check that runs in a private location only becomes automatic ... */
   regions?: Array<string>;
   /** Switch the placement intent. `pinned` without `regions` freezes the current placement; `auto` without `regionCount` keeps the current region count (same cost) and keeps every current region that is still eligible and healthy. */
   placement?: 'pinned' | 'auto' | (string & {});
