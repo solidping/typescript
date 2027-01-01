@@ -17,6 +17,7 @@ import type {
   AddMemberContactRequest,
   AddMemberRequest,
   AddNotificationContactRequest,
+  AddOrgDomainRequest,
   AdminEntitlementsDetail,
   AdminEntitlementsListResponse,
   AdminEntitlementsRow,
@@ -93,6 +94,7 @@ import type {
   CreateCheckRequest,
   CreateDependencyRequest,
   CreateEscalationPolicyRequest,
+  CreateIdentityProviderRequest,
   CreateIncidentPublicationRequest,
   CreateInvitationRequest,
   CreateJobRequest,
@@ -104,6 +106,7 @@ import type {
   CreatePrivateRegionRequest,
   CreateReportScheduleRequest,
   CreateSLORequest,
+  CreateScimTokenRequest,
   CreateSeverityRequest,
   CreateStatusPageEndpointSubscriberRequest,
   CreateStatusPageRequest,
@@ -114,6 +117,7 @@ import type {
   CreateTeamRequest,
   CreateTokenRequest,
   CreateTokenResponse,
+  CreatedScimToken,
   DeclareIncidentRequest,
   DeleteOrgRequest,
   Dependency,
@@ -138,6 +142,7 @@ import type {
   EntitlementsAudit,
   EntitlementsAuditListResponse,
   EntitlementsResponse,
+  Error,
   EscalationPolicy,
   EscalationPolicyListResponse,
   Event,
@@ -161,6 +166,12 @@ import type {
   HandoffExchangeRequest,
   HandoffExchangeResponse,
   HealthResponse,
+  IdentityProvider,
+  IdentityProviderDraftRequest,
+  IdentityProviderRefusal,
+  IdentityProviderRefusalListResponse,
+  IdentityProviderTest,
+  IdentityProviderTestStart,
   IncidentAckRequest,
   IncidentCommentRequest,
   IncidentDetail,
@@ -234,6 +245,9 @@ import type {
   OrgAgent,
   OrgDefaultRegions,
   OrgDependencyGraphResponse,
+  OrgDomain,
+  OrgDomainAccounts,
+  OrgDomainListResponse,
   OrgLogoResponse,
   OrgParameter,
   OrgParameterListResponse,
@@ -243,7 +257,9 @@ import type {
   OrgResult,
   OrgResultListResponse,
   OrgSettingsResponse,
+  Passkey,
   PasskeyRegisterBeginRequest,
+  PasskeyRegisterFinishRequest,
   PerCheckDependenciesResponse,
   PrivateRegion,
   PromoteChecksRequest,
@@ -270,6 +286,7 @@ import type {
   ResendConfirmationRequest,
   ResetCheckHistoryResponse,
   ResetPasswordRequest,
+  ResolveIdentityProviderRefusalRequest,
   RunNowResponse,
   SLO,
   SLOAlertPolicy,
@@ -282,6 +299,7 @@ import type {
   SLOStatusRow,
   SaveAsTemplateRequest,
   SchedulingReviewResponse,
+  ScimConnection,
   SetCheckChannelsRequest,
   SetEntitlementsRequest,
   SetIntegrationIdentityRequest,
@@ -295,6 +313,10 @@ import type {
   SeverityListResponse,
   SigningKeyRotateResponse,
   SigningKeysResponse,
+  SsoLinkConfirmation,
+  SsoLinkResponse,
+  SsoLookupRequest,
+  SsoLookupResponse,
   StatusPage,
   StatusPageEndpointSubscriber,
   StatusPageListResponse,
@@ -336,11 +358,13 @@ import type {
   UpdateCheckRequest,
   UpdateDependencyRequest,
   UpdateEscalationPolicyRequest,
+  UpdateIdentityProviderRequest,
   UpdateIncidentPublicationRequest,
   UpdateMaintenanceWindowRequest,
   UpdateMemberRequest,
   UpdateNotificationRouteRequest,
   UpdateOncallScheduleRequest,
+  UpdateOrgDomainRequest,
   UpdateOrgProfileRequest,
   UpdateOrgSettingsRequest,
   UpdatePrivateRegionRequest,
@@ -386,6 +410,18 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  activateIdentityProvider: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/identity-provider/activate',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  activateIdentityProviderOfServer: {
+    method: 'POST',
+    path: '/api/v1/system/identity-provider/activate',
+    pathParams: [],
+    queryParams: [],
+  },
   addCheckChannel: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/checks/{check}/channels/{connection}',
@@ -419,6 +455,12 @@ export const OPERATIONS = {
   addMyNotificationContact: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/users/me/notification-contacts',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  addOrgDomain: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/domains',
     pathParams: ['org'],
     queryParams: [],
   },
@@ -524,6 +566,12 @@ export const OPERATIONS = {
     pathParams: [],
     queryParams: [],
   },
+  checkOrgDomain: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/domains/{domainUid}/check',
+    pathParams: ['org', 'domainUid'],
+    queryParams: [],
+  },
   checkTestRun: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/checks/test-run',
@@ -558,6 +606,12 @@ export const OPERATIONS = {
   confirmRegistration: {
     method: 'POST',
     path: '/api/v1/auth/confirm-registration',
+    pathParams: [],
+    queryParams: [],
+  },
+  confirmSsoLink: {
+    method: 'POST',
+    path: '/api/v1/auth/sso/link',
     pathParams: [],
     queryParams: [],
   },
@@ -613,6 +667,18 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/api/v1/orgs/{org}/event-feeds',
     pathParams: ['org'],
+    queryParams: [],
+  },
+  createIdentityProvider: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/identity-provider',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  createIdentityProviderOfServer: {
+    method: 'POST',
+    path: '/api/v1/system/identity-provider',
+    pathParams: [],
     queryParams: [],
   },
   createInvitation: {
@@ -679,6 +745,12 @@ export const OPERATIONS = {
   createReportSchedule: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/report-schedules',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  createScimToken: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/scim/tokens',
     pathParams: ['org'],
     queryParams: [],
   },
@@ -808,6 +880,18 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  deleteIdentityProvider: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/identity-provider',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  deleteIdentityProviderOfServer: {
+    method: 'DELETE',
+    path: '/api/v1/system/identity-provider',
+    pathParams: [],
+    queryParams: [],
+  },
   deleteIntegrationIdentity: {
     method: 'DELETE',
     path: '/api/v1/orgs/{org}/integrations/{uid}/identities/{userUid}',
@@ -868,6 +952,12 @@ export const OPERATIONS = {
     method: 'DELETE',
     path: '/api/v1/orgs/{org}/report-schedules/{uid}',
     pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  deleteScimConnection: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/scim',
+    pathParams: ['org'],
     queryParams: [],
   },
   deleteSeverity: {
@@ -972,6 +1062,18 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  dropIdentityProviderDraft: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/identity-provider/draft',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  dropIdentityProviderDraftOfServer: {
+    method: 'DELETE',
+    path: '/api/v1/system/identity-provider/draft',
+    pathParams: [],
+    queryParams: [],
+  },
   enableOncallIcalFeed: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/on-call-schedules/{uid}/ical-feed/enable',
@@ -1018,6 +1120,12 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/api/v1/orgs/{org}/integrations/telegram-bot/find-chats',
     pathParams: ['org'],
+    queryParams: [],
+  },
+  finishPasskeyRegistration: {
+    method: 'POST',
+    path: '/api/v1/auth/passkeys/register/finish',
+    pathParams: [],
     queryParams: [],
   },
   finishPasskeyStepUp: {
@@ -1239,6 +1347,30 @@ export const OPERATIONS = {
     queryParams: [],
   },
   getHealth: { method: 'GET', path: '/api/mgmt/health', pathParams: [], queryParams: [] },
+  getIdentityProvider: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/identity-provider',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  getIdentityProviderOfServer: {
+    method: 'GET',
+    path: '/api/v1/system/identity-provider',
+    pathParams: [],
+    queryParams: [],
+  },
+  getIdentityProviderTest: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/identity-provider/test/{testUid}',
+    pathParams: ['org', 'testUid'],
+    queryParams: [],
+  },
+  getIdentityProviderTestOfServer: {
+    method: 'GET',
+    path: '/api/v1/system/identity-provider/test/{testUid}',
+    pathParams: ['testUid'],
+    queryParams: [],
+  },
   getIncident: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/incidents/{uid}',
@@ -1355,6 +1487,12 @@ export const OPERATIONS = {
     pathParams: ['org'],
     queryParams: ['includeIsolated', 'format', 'status'],
   },
+  getOrgDomain: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/domains/{domainUid}',
+    pathParams: ['org', 'domainUid'],
+    queryParams: [],
+  },
   getOrgParameter: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/parameters/{key}',
@@ -1396,6 +1534,12 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/api/mgmt/scheduling/review',
     pathParams: [],
+    queryParams: [],
+  },
+  getScimConnection: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/scim',
+    pathParams: ['org'],
     queryParams: [],
   },
   getSeverity: {
@@ -1440,6 +1584,7 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  getSsoLink: { method: 'GET', path: '/api/v1/auth/sso/link', pathParams: [], queryParams: [] },
   getStatusPage: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/status-pages/{statusPageUid}',
@@ -1578,7 +1723,7 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/api/v1/auth/providers',
     pathParams: [],
-    queryParams: [],
+    queryParams: ['org'],
   },
   listChannels: {
     method: 'GET',
@@ -1739,6 +1884,18 @@ export const OPERATIONS = {
     pathParams: ['org'],
     queryParams: ['q', 'limit', 'offset'],
   },
+  listIdentityProviderRefusals: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/identity-provider/refusals',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  listIdentityProviderRefusalsOfServer: {
+    method: 'GET',
+    path: '/api/v1/system/identity-provider/refusals',
+    pathParams: [],
+    queryParams: [],
+  },
   listIncidentEvents: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/incidents/{uid}/events',
@@ -1869,6 +2026,18 @@ export const OPERATIONS = {
     pathParams: ['org'],
     queryParams: [],
   },
+  listOrgDomainAccounts: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/domains/{domainUid}/accounts',
+    pathParams: ['org', 'domainUid'],
+    queryParams: [],
+  },
+  listOrgDomains: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/domains',
+    pathParams: ['org'],
+    queryParams: [],
+  },
   listOrgMembershipRequests: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/membership-requests',
@@ -1890,6 +2059,7 @@ export const OPERATIONS = {
       'checkType',
       'status',
       'region',
+      'agentUid',
       'periodType',
       'periodStartAfter',
       'periodEndBefore',
@@ -2075,6 +2245,12 @@ export const OPERATIONS = {
   },
   login: { method: 'POST', path: '/api/v1/auth/login', pathParams: [], queryParams: [] },
   logout: { method: 'POST', path: '/api/v1/auth/logout', pathParams: [], queryParams: [] },
+  lookupSsoProvider: {
+    method: 'POST',
+    path: '/api/v1/auth/sso/lookup',
+    pathParams: [],
+    queryParams: [],
+  },
   migrateRegion: {
     method: 'POST',
     path: '/api/v1/system/regions/migrate',
@@ -2179,6 +2355,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'contactUid'],
     queryParams: [],
   },
+  removeOrgDomain: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/domains/{domainUid}',
+    pathParams: ['org', 'domainUid'],
+    queryParams: [],
+  },
   removeStatusPageSubscriber: {
     method: 'DELETE',
     path: '/api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid}',
@@ -2243,6 +2425,12 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/api/v1/orgs/{org}/integrations/a2a/resolve-card',
     pathParams: ['org'],
+    queryParams: [],
+  },
+  resolveIdentityProviderRefusal: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/identity-provider/refusals/{refusalUid}/resolve',
+    pathParams: ['org', 'refusalUid'],
     queryParams: [],
   },
   resolveIncident: {
@@ -2323,6 +2511,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  revokeScimToken: {
+    method: 'DELETE',
+    path: '/api/v1/orgs/{org}/scim/tokens/{tokenUid}',
+    pathParams: ['org', 'tokenUid'],
+    queryParams: [],
+  },
   revokeSigningKey: {
     method: 'DELETE',
     path: '/api/v1/system/signing-keys/{kid}',
@@ -2394,6 +2588,18 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/api/v1/orgs/{org}/checks/{checkUid}/template',
     pathParams: ['org', 'checkUid'],
+    queryParams: [],
+  },
+  saveIdentityProviderDraft: {
+    method: 'PUT',
+    path: '/api/v1/orgs/{org}/identity-provider/draft',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  saveIdentityProviderDraftOfServer: {
+    method: 'PUT',
+    path: '/api/v1/system/identity-provider/draft',
+    pathParams: [],
     queryParams: [],
   },
   sendMemberPagingNudge: {
@@ -2493,11 +2699,35 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  ssoCallback: {
+    method: 'GET',
+    path: '/api/v1/auth/sso/{uid}/callback',
+    pathParams: ['uid'],
+    queryParams: ['code', 'state', 'error', 'error_description'],
+  },
+  ssoLogin: {
+    method: 'GET',
+    path: '/api/v1/auth/sso/{uid}/login',
+    pathParams: ['uid'],
+    queryParams: ['redirect_uri', 'login_hint', 'iss', 'target_link_uri'],
+  },
   startDeviceAuthorization: {
     method: 'POST',
     path: '/api/v1/auth/device',
     pathParams: [],
     queryParams: [],
+  },
+  startIdentityProviderTest: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/identity-provider/test',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  startIdentityProviderTestOfServer: {
+    method: 'POST',
+    path: '/api/v1/system/identity-provider/test',
+    pathParams: [],
+    queryParams: ['org'],
   },
   statusPageFeed: {
     method: 'GET',
@@ -2511,6 +2741,7 @@ export const OPERATIONS = {
     pathParams: ['org', 'slug'],
     queryParams: [],
   },
+  stepUp2FA: { method: 'POST', path: '/api/v1/auth/2fa/step-up', pathParams: [], queryParams: [] },
   subscribeToStatusPage: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers',
@@ -2668,6 +2899,18 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  updateIdentityProvider: {
+    method: 'PATCH',
+    path: '/api/v1/orgs/{org}/identity-provider',
+    pathParams: ['org'],
+    queryParams: [],
+  },
+  updateIdentityProviderOfServer: {
+    method: 'PATCH',
+    path: '/api/v1/system/identity-provider',
+    pathParams: [],
+    queryParams: [],
+  },
   updateIncidentPostmortem: {
     method: 'PUT',
     path: '/api/v1/orgs/{org}/incidents/{uid}/postmortem',
@@ -2703,6 +2946,12 @@ export const OPERATIONS = {
     method: 'PATCH',
     path: '/api/v1/orgs/{org}/on-call-schedules/{uid}',
     pathParams: ['org', 'uid'],
+    queryParams: [],
+  },
+  updateOrgDomain: {
+    method: 'PATCH',
+    path: '/api/v1/orgs/{org}/domains/{domainUid}',
+    pathParams: ['org', 'domainUid'],
     queryParams: [],
   },
   updateOrgProfile: {
@@ -2861,6 +3110,10 @@ export type AcknowledgeIncidentBody = IncidentAckRequest;
 
 export type AcknowledgeIncidentResponse = IncidentDetail;
 
+export type ActivateIdentityProviderResponse = IdentityProvider;
+
+export type ActivateIdentityProviderOfServerResponse = IdentityProvider;
+
 export type AddIncidentCommentBody = IncidentCommentRequest;
 
 export type AddIncidentCommentResponse = Event;
@@ -2880,6 +3133,10 @@ export type AddMemberContactResponse = AdminMemberContact;
 export type AddMyNotificationContactBody = AddNotificationContactRequest;
 
 export type AddMyNotificationContactResponse = NotificationRoute;
+
+export type AddOrgDomainBody = AddOrgDomainRequest;
+
+export type AddOrgDomainResponse = OrgDomain;
 
 export type AddTeamMemberResponse = Team;
 
@@ -3023,6 +3280,8 @@ export type ChangePasswordBody = ChangePasswordRequest;
 
 export type ChangePasswordResponse = MessageResponse;
 
+export type CheckOrgDomainResponse = OrgDomain;
+
 export type CheckTestRunBody = {
   type: 'js' | (string & {});
   config: {
@@ -3086,6 +3345,8 @@ export type ConfirmRegistrationBody = ConfirmRegistrationRequest;
 
 export type ConfirmRegistrationResponse = LoginResponse;
 
+export type ConfirmSsoLinkResponse = SsoLinkConfirmation;
+
 export type CreateAgentTokenBody = {
   name?: string;
   [key: string]: unknown;
@@ -3127,6 +3388,14 @@ export type CreateEscalationPolicyResponse = EscalationPolicy;
 export type CreateEventFeedBody = EventFeedCreateRequest;
 
 export type CreateEventFeedResponse = EventFeedSecretResponse;
+
+export type CreateIdentityProviderBody = CreateIdentityProviderRequest;
+
+export type CreateIdentityProviderResponse = IdentityProvider;
+
+export type CreateIdentityProviderOfServerBody = CreateIdentityProviderRequest;
+
+export type CreateIdentityProviderOfServerResponse = IdentityProvider;
 
 export type CreateInvitationBody = CreateInvitationRequest;
 
@@ -3175,6 +3444,10 @@ export type CreatePrivateRegionResponse = PrivateRegion;
 export type CreateReportScheduleBody = CreateReportScheduleRequest;
 
 export type CreateReportScheduleResponse = ReportSchedule;
+
+export type CreateScimTokenBody = CreateScimTokenRequest;
+
+export type CreateScimTokenResponse = CreatedScimToken;
 
 export type CreateSeverityBody = CreateSeverityRequest;
 
@@ -3275,6 +3548,10 @@ export type DownloadTemplateDocumentResponse = TemplateDocument;
 
 export type DraftIncidentPostmortemResponse = IncidentDetail;
 
+export type DropIdentityProviderDraftResponse = IdentityProvider;
+
+export type DropIdentityProviderDraftOfServerResponse = IdentityProvider;
+
 export type EnableOncallIcalFeedResponse = OncallIcalFeedResponse;
 
 export type EndMaintenanceWindowResponse = MaintenanceWindow;
@@ -3335,6 +3612,13 @@ export type FindTelegramChatsResponse = {
     | 'TELEGRAM_WEBHOOK_ACTIVE'
     | (string & {});
   error?: string;
+  [key: string]: unknown;
+};
+
+export type FinishPasskeyRegistrationBody = PasskeyRegisterFinishRequest;
+
+export type FinishPasskeyRegistrationResponse = {
+  passkey: Passkey;
   [key: string]: unknown;
 };
 
@@ -3569,6 +3853,14 @@ export type GetFileResponse = FileResponse;
 
 export type GetHealthResponse = HealthResponse;
 
+export type GetIdentityProviderResponse = IdentityProvider;
+
+export type GetIdentityProviderOfServerResponse = IdentityProvider;
+
+export type GetIdentityProviderTestResponse = IdentityProviderTest;
+
+export type GetIdentityProviderTestOfServerResponse = IdentityProviderTest;
+
 export type GetIncidentQuery = {
   /** Comma-separated optional fields to include: "check", "members" (members also adds checkGroupSlug). Both are opt-in — the default response includes neither and costs no extra query for them. */
   with?: string;
@@ -3705,6 +3997,8 @@ export type GetOrgDependencyGraphQuery = {
 
 export type GetOrgDependencyGraphResponse = OrgDependencyGraphResponse;
 
+export type GetOrgDomainResponse = OrgDomain;
+
 export type GetOrgParameterResponse = OrgParameter;
 
 export type GetOrgResultQuery = {
@@ -3728,6 +4022,8 @@ export type GetSchedulingLaneLoadItem = WorkerLaneLoad;
 
 export type GetSchedulingReviewResponse = SchedulingReviewResponse;
 
+export type GetScimConnectionResponse = ScimConnection;
+
 export type GetSeverityResponse = Severity;
 
 export type GetSharedTemplateResponse = TemplateDocument;
@@ -3750,6 +4046,8 @@ export type GetSloHistoryResponse = SLOHistoryResponse;
 export type GetSloHistoryItem = SLOStatusRow;
 
 export type GetSloStatusResponse = SLOStatusResponse;
+
+export type GetSsoLinkResponse = SsoLinkResponse;
 
 export type GetStatusPageQuery = {
   /** Comma-separated related data to include (e.g. "sections") */
@@ -3884,6 +4182,11 @@ export type ListAllTokensQuery = {
 export type ListAllTokensResponse = TokenListResponse;
 
 export type ListAllTokensItem = Token;
+
+export type ListAuthProvidersQuery = {
+  /** Slug of an organization, to list its own identity provider first. Since v0.81. */
+  org?: string;
+};
 
 export type ListAuthProvidersResponse = AuthProvidersResponse;
 
@@ -4123,6 +4426,14 @@ export type ListFilesResponse = FileListResponse;
 
 export type ListFilesItem = FileResponse;
 
+export type ListIdentityProviderRefusalsResponse = IdentityProviderRefusalListResponse;
+
+export type ListIdentityProviderRefusalsItem = IdentityProviderRefusal;
+
+export type ListIdentityProviderRefusalsOfServerResponse = IdentityProviderRefusalListResponse;
+
+export type ListIdentityProviderRefusalsOfServerItem = IdentityProviderRefusal;
+
 export type ListIncidentEventsQuery = {
   /** Opaque keyset cursor; pass the previous response's `pagination.cursor` back verbatim. A cursor that cannot be parsed starts from the first page. With `order=asc` it means "strictly after this row" and the response always carries a cursor for its last row, even on the last page (an empty page ... */
   cursor?: string;
@@ -4319,6 +4630,22 @@ export type ListOncallSchedulesResponse = OncallScheduleListResponse;
 
 export type ListOncallSchedulesItem = OncallSchedule;
 
+export type ListOrgDomainAccountsResponse = OrgDomainAccounts;
+
+export type ListOrgDomainAccountsItem = {
+  userUid: string;
+  email: string;
+  name?: string;
+  role: 'owner' | 'admin' | 'user' | 'viewer' | (string & {});
+  /** Last sign-in with the identity provider. Absent when they never did. */
+  signedInAt?: string;
+  [key: string]: unknown;
+};
+
+export type ListOrgDomainsResponse = OrgDomainListResponse;
+
+export type ListOrgDomainsItem = OrgDomain;
+
 export type ListOrgMembershipRequestsQuery = {
   /** Filter by status (pending, approved, rejected, canceled) */
   status?: 'pending' | 'approved' | 'rejected' | 'canceled' | (string & {});
@@ -4341,6 +4668,8 @@ export type ListOrgResultsQuery = {
   status?: string;
   /** Filter by region (comma-separated for multiple) */
   region?: string;
+  /** Only the raw results run by these private location agents (comma-separated UIDs). Rollup rows have no agent and are left out. Requires `checkUid`, else 400 `VALIDATION_ERROR`. At most 100 entries. A UID that is not an agent of the organization matches nothing. */
+  agentUid?: string;
   /** Filter by period type (comma-separated for multiple). Both useful indexes on `results` are partial and split on `period_type = 'raw'`, so a single request naming raw AND a rollup tier is served by neither and sequentially scans the table — ask for one side per request. A raw-only request is ... */
   periodType?: string;
   /** RFC3339 timestamp. Filters on `period_start >= value`. For a raw-only request the server may move this forward to the raw-retention boundary; the effective value is echoed in the response's `window` object. */
@@ -4671,6 +5000,10 @@ export type LogoutBody = LogoutRequest;
 
 export type LogoutResponseType = LogoutResponse;
 
+export type LookupSsoProviderBody = SsoLookupRequest;
+
+export type LookupSsoProviderResponse = SsoLookupResponse;
+
 export type MigrateRegionBody = RegionMigrationRequest;
 
 export type MigrateRegionResponse = RegionMigrationReport;
@@ -4799,6 +5132,8 @@ export type ResolveA2AAgentCardResponse = {
   [key: string]: unknown;
 };
 
+export type ResolveIdentityProviderRefusalBody = ResolveIdentityProviderRefusalRequest;
+
 export type ResolveIncidentBody = IncidentAckRequest;
 
 export type ResolveIncidentResponse = IncidentDetail;
@@ -4895,6 +5230,14 @@ export type SaveCheckAsTemplateBody = SaveAsTemplateRequest;
 
 export type SaveCheckAsTemplateResponse = Check;
 
+export type SaveIdentityProviderDraftBody = IdentityProviderDraftRequest;
+
+export type SaveIdentityProviderDraftResponse = IdentityProvider;
+
+export type SaveIdentityProviderDraftOfServerBody = IdentityProviderDraftRequest;
+
+export type SaveIdentityProviderDraftOfServerResponse = IdentityProvider;
+
 export type SendTestEmailBody = TestEmailRequest;
 
 export type SendTestEmailResponse = TestEmailResponse;
@@ -4953,9 +5296,48 @@ export type SnoozeIncidentBody = IncidentSnoozeRequest;
 
 export type SnoozeIncidentResponse = IncidentDetail;
 
+export type SsoCallbackQuery = {
+  /** Authorization code. */
+  code?: string;
+  /** State of the sign-in. */
+  state?: string;
+  /** Error of the provider. */
+  error?: string;
+  /** What the provider says about it. */
+  error_description?: string;
+};
+
+export type SsoLoginQuery = {
+  /** Same-origin relative path to return to after the sign-in. */
+  redirect_uri?: string;
+  /** Address to sign in with, given to the provider. */
+  login_hint?: string;
+  /** Issuer that starts the sign-in. Another one than the settings' is refused. */
+  iss?: string;
+  /** Address of this server to open after the sign-in. */
+  target_link_uri?: string;
+};
+
 export type StartDeviceAuthorizationBody = DeviceAuthorizationRequest;
 
 export type StartDeviceAuthorizationResponse = DeviceAuthorizationResponse;
+
+export type StartIdentityProviderTestResponse = IdentityProviderTestStart;
+
+export type StartIdentityProviderTestOfServerQuery = {
+  /** Slug of the organization whose dashboard shows the result. */
+  org?: string;
+};
+
+export type StartIdentityProviderTestOfServerResponse = IdentityProviderTestStart;
+
+export type StepUp2FABody = {
+  /** A current code from the authenticator. */
+  code: string;
+  [key: string]: unknown;
+};
+
+export type StepUp2FAResponse = LoginResponse;
 
 export type SubscribeToStatusPageBody = StatusPageSubscribeRequest;
 
@@ -5106,6 +5488,14 @@ export type UpdateEscalationPolicyBody = UpdateEscalationPolicyRequest;
 
 export type UpdateEscalationPolicyResponse = EscalationPolicy;
 
+export type UpdateIdentityProviderBody = UpdateIdentityProviderRequest;
+
+export type UpdateIdentityProviderResponse = IdentityProvider;
+
+export type UpdateIdentityProviderOfServerBody = UpdateIdentityProviderRequest;
+
+export type UpdateIdentityProviderOfServerResponse = IdentityProvider;
+
 export type UpdateIncidentPostmortemBody = IncidentPostmortemRequest;
 
 export type UpdateIncidentPostmortemResponse = IncidentDetail;
@@ -5133,6 +5523,10 @@ export type UpdateMyNotificationRouteResponse = NotificationRoute;
 export type UpdateOncallScheduleBody = UpdateOncallScheduleRequest;
 
 export type UpdateOncallScheduleResponse = OncallSchedule;
+
+export type UpdateOrgDomainBody = UpdateOrgDomainRequest;
+
+export type UpdateOrgDomainResponse = OrgDomain;
 
 export type UpdateOrgProfileBody = UpdateOrgProfileRequest;
 

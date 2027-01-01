@@ -126,7 +126,7 @@ export interface AccessReviewRow {
   email: string;
   name: string;
   role: 'owner' | 'admin' | 'user' | 'viewer' | (string & {});
-  /** Who granted the role (`oidc_group`), null for a local grant. */
+  /** Who granted the role (`oidc_group` or `scim`), null for a local grant. */
   roleSource: string | null;
   signInMethods: Array<
     | 'password'
@@ -137,6 +137,7 @@ export interface AccessReviewRow {
     | 'microsoft'
     | 'discord'
     | 'oidc'
+    | 'org_oidc'
     | 'saml'
     | 'ldap'
     | (string & {})
@@ -206,6 +207,11 @@ export interface AddNotificationContactRequest {
   type: string;
   value: string;
   label?: string;
+  [key: string]: unknown;
+}
+
+export interface AddOrgDomainRequest {
+  domain: string;
   [key: string]: unknown;
 }
 
@@ -578,12 +584,17 @@ export interface AuditStreamStatus {
 
 export interface AuthProvider {
   name?: string;
+  /** `org` for the identity provider of the organization itself. */
   type?: string;
+  /** Path that starts the sign-in, for the type `org`. The others start at `/api/v1/auth/{type}/login`. Since v0.81. */
+  loginUrl?: string;
   [key: string]: unknown;
 }
 
 export interface AuthProvidersResponse {
   data?: Array<AuthProvider>;
+  /** True when an organization of this server has an identity provider of its own: `POST /api/v1/auth/sso/lookup` finds it from an address. Since v0.81. */
+  ssoLookup?: boolean;
   registrationEnabled?: boolean;
   passkeysEnabled?: boolean;
   /** False while local password login is switched off (`auth.local_login.enabled`): the login page hides the email/password form, the forgot-password and sign-up links. */
@@ -1524,6 +1535,8 @@ export interface CheckTypeInfo {
   autoCreateFromLabels?: boolean;
   /** The type honours the shared `ipVersion` key (auto/ipv4/ipv6). */
   supportsIpVersion?: boolean;
+  /** Checks of the type accept the shared `resultScript` key: JavaScript that judges the check's result. */
+  supportsResultScript?: boolean;
   /** The type's config accepts a local Unix socket target in place of a host and port (e.g. `socket` for tcp). */
   supportsLocalSocket?: boolean;
   /** This server's own workers accept a Unix socket target for the type: the type supports one, the server's `checkers.unix_socket_paths` allowlist is not empty and the deployment is not SaaS. A check pinned to private locations only may use a socket either way (the agent's allowlist decides). The ... */
@@ -1653,12 +1666,18 @@ export interface Confirm2FARequest {
 
 export interface Confirm2FAResponse {
   recoveryCodes: Array<string>;
+  /** Replaces the caller's access token, which does not carry the second factor just proved. Absent when the session could not be marked: two-factor authentication is on all the same. */
+  accessToken?: string;
+  /** Lifetime of `accessToken` in seconds. */
+  expiresIn?: number;
   [key: string]: unknown;
 }
 
 export interface ConfirmRegistrationRequest {
   /** Registration confirmation token from the emailed link */
   token: string;
+  /** The password chosen at sign-up. Needed unless the request carries the `sign_up` cookie that `POST /api/v1/auth/register` left in the browser. */
+  password?: string;
   [key: string]: unknown;
 }
 
@@ -2007,6 +2026,12 @@ export interface CreateEscalationPolicyRequest {
   [key: string]: unknown;
 }
 
+export interface CreateIdentityProviderRequest {
+  /** Shown on the sign-in button. `SSO` when absent. */
+  name?: string;
+  [key: string]: unknown;
+}
+
 export interface CreateIncidentPublicationRequest {
   translations?: Translations;
   /** Customer-facing title. Never paste probe output into it. */
@@ -2130,6 +2155,14 @@ export interface CreateSLORequest {
   timezone?: string;
   excludeMaintenance?: boolean;
   enabled?: boolean;
+  [key: string]: unknown;
+}
+
+export interface CreateScimTokenRequest {
+  /** Tells the tokens apart, for example by identity provider or by year. */
+  name: string;
+  /** When the token stops working. Never when absent. */
+  expiresAt?: string;
   [key: string]: unknown;
 }
 
@@ -2272,6 +2305,19 @@ export interface CreateTokenResponse {
   name?: string;
   createdAt?: string;
   expiresAt?: string;
+  [key: string]: unknown;
+}
+
+/** The new token with its value, returned once. */
+export interface CreatedScimToken {
+  uid: string;
+  name: string;
+  createdAt: string;
+  /** When the token stops working. Absent when it never expires. */
+  expiresAt?: string;
+  /** The last request made with the token, to the minute. */
+  lastUsedAt?: string;
+  token: string;
   [key: string]: unknown;
 }
 
@@ -2761,14 +2807,30 @@ export interface Error {
     | 'INVALID_ORG'
     | 'INVALID_CREDENTIALS'
     | 'EMAIL_NOT_CONFIRMED'
+    | 'REGISTRATION_PASSWORD_REQUIRED'
     | 'LOCAL_LOGIN_DISABLED'
     | 'CHECK_HAS_ACTIVE_INCIDENTS'
     | 'INVITE_LOGIN_REQUIRED'
     | 'INVITE_EMAIL_MISMATCH'
     | 'EVIDENCE_TOKEN_FORBIDDEN'
+    | 'SSO_REQUIRED'
+    | 'SSO_REQUIRED_FOR_ACTOR'
+    | 'SSO_SIGN_IN_REQUIRED'
+    | 'ACCOUNT_MANAGED'
+    | 'DOMAIN_MANAGED'
+    | 'SSO_SESSION_LIMITED'
     | (string & {});
   /** Detailed error explanation */
   detail?: string;
+  /** With `SSO_SIGN_IN_REQUIRED`: what the accounts of this mail domain sign in with. Since v0.81. */
+  provider?: {
+    name?: string;
+    /** `org` for the identity provider of the organization itself. */
+    type?: string;
+    /** Path that starts the sign-in, for the type `org`. The others start at `/api/v1/auth/{type}/login`. Since v0.81. */
+    loginUrl?: string;
+    [key: string]: unknown;
+  };
   /** Field-level validation errors (present for VALIDATION_ERROR) */
   fields?: Array<ValidationErrorField>;
   [key: string]: unknown;
@@ -2787,6 +2849,8 @@ export interface EscalationPolicy {
   usageCheckCount?: number;
   /** Check groups directly referencing this policy. Present only on the list response. */
   usageGroupCount?: number;
+  /** Whether this is the organization's default escalation policy, readable by every role that can list the policies. Present only on the list response. */
+  isDefault?: boolean;
   createdAt: string;
   updatedAt: string;
   [key: string]: unknown;
@@ -3130,6 +3194,12 @@ export interface GetOrgResultResponse {
   durationP50Ms?: number;
   /** Region identifier (with=region) */
   region?: string;
+  /** The private location agent that ran the result (with=agent, and always on the detail). Only on raw rows of a private region run by an agent of the organization; absent otherwise. The name is the agent's current one. */
+  agent?: {
+    uid: string;
+    name: string;
+    [key: string]: unknown;
+  };
   /** Check slug (with=checkSlug) */
   checkSlug?: string;
   /** Check name (with=checkName) */
@@ -3201,6 +3271,121 @@ export interface HealthResponse {
   };
   /** Name of the structural database fault that made this node unhealthy (e.g. undefined_table). Present only with status "unhealthy", which is also served with HTTP 503; the node is shutting down because no retry can recover the condition. */
   fault?: string;
+  [key: string]: unknown;
+}
+
+export interface IdentityProvider {
+  uid: string;
+  /** Shown on the sign-in button. */
+  name: string;
+  /** False until the first `activate`. */
+  active: boolean;
+  settings?: IdentityProviderSettings;
+  /** What is being prepared. Absent when nothing is. */
+  draft?: {
+    settings: IdentityProviderSettings;
+    /** False when the client secret in use is kept. */
+    newSecret: boolean;
+    /** Absent until a test sign-in succeeds. */
+    testedAt?: string;
+    [key: string]: unknown;
+  };
+  /** The settings that an environment variable of the server decides: they cannot be changed here. Server only. */
+  environment?: Array<string>;
+  /** Role of the people who join with their first sign-in. */
+  joinRole?: 'user' | 'viewer' | (string & {});
+  /** `approval` asks an admin instead of letting them join at once. */
+  joinMode?: 'auto' | 'approval' | (string & {});
+  /** The provider asks for a second factor: its sessions meet the two-factor requirement of the organization. */
+  providerTwoFactor?: boolean;
+  /** Redirect URI (callback) to give to the provider. */
+  redirectUri: string;
+  /** Address that starts a sign-in, for the tile of the application. */
+  loginUri?: string;
+  /** How many accounts have signed in with this provider. */
+  linkedAccounts: number;
+  createdAt: string;
+  updatedAt: string;
+  [key: string]: unknown;
+}
+
+export interface IdentityProviderDraftRequest {
+  settings: IdentityProviderSettings;
+  /** Absent or empty keeps the current one, for the same issuer and client ID only. */
+  clientSecret?: string;
+  [key: string]: unknown;
+}
+
+export interface IdentityProviderRefusal {
+  uid: string;
+  /** What the person saw. */
+  reference: string;
+  reason: string;
+  email?: string;
+  detail?: string;
+  createdAt: string;
+  [key: string]: unknown;
+}
+
+export interface IdentityProviderRefusalListResponse {
+  data: Array<IdentityProviderRefusal>;
+  [key: string]: unknown;
+}
+
+export interface IdentityProviderSettings {
+  /** Which instructions the dashboard shows. `other` when absent. */
+  preset?: 'okta' | 'entra' | 'google' | 'keycloak' | 'other' | (string & {});
+  /** Address of the OpenID Connect issuer, without the `/.well-known` part. */
+  issuer: string;
+  clientId: string;
+  /** Separated by spaces. `openid email profile` when absent. */
+  scopes?: string;
+  /** Claim that carries the address. `email` when absent. */
+  emailClaim?: string;
+  /** Claim that carries the name. `name` when absent. */
+  nameClaim?: string;
+  /** When the client secret expires. An email reminds it. */
+  secretExpiresOn?: string;
+  /** Claim that carries the picture. `picture` when absent. Server only. */
+  avatarClaim?: string;
+  /** Claim that lists the groups. `groups` when absent. Server only. */
+  groupsClaim?: string;
+  /** Groups whose members are super admins, separated by commas. Server only. */
+  superAdminGroups?: string;
+  /** Groups whose members are admins of the organization they sign in to, separated by commas. Server only. */
+  orgAdminGroups?: string;
+  [key: string]: unknown;
+}
+
+export interface IdentityProviderTest {
+  uid: string;
+  status: 'pending' | 'passed' | 'failed' | (string & {});
+  /** False for a test of the settings in use. */
+  draft: boolean;
+  /** Why the sign-in would be refused, as a code. A test can pass with a reason: the settings are right, and this account is refused. */
+  reason?: string;
+  /** What the provider said. */
+  detail?: string;
+  email?: string;
+  name?: string;
+  /** What the sign-in would do with the account. `confirm`: the address is outside the domains of the organization, and its holder confirms the link first. */
+  account?: 'create' | 'link' | 'open' | 'confirm' | (string & {});
+  /** True when the account never verified its address: its other sign-in methods would be removed. */
+  cleaned?: boolean;
+  /** What it would do in the organization. */
+  membership?: 'member' | 'joins' | 'request' | (string & {});
+  role?: string;
+  /** What the groups of the person would give. Server only. */
+  roles?: Array<'super_admin' | 'org_admin' | (string & {})>;
+  /** Everything the provider sent. */
+  claims?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface IdentityProviderTestStart {
+  uid: string;
+  /** Address of the provider, to open in a browser. */
+  url: string;
   [key: string]: unknown;
 }
 
@@ -3321,7 +3506,7 @@ export interface IncidentDetail {
   titleI18n?: LocalizedText;
   description?: string;
   check?: IncidentCheck;
-  /** Snapshot of the failing result captured at incident open/reopen: `failure_reason` (string), `first_result` (object — resultUid/status/region/duration/periodStart/output), and, after a relapse, `last_failure` (same shape as `first_result`). */
+  /** Snapshot of the failing result captured at incident open/reopen: `failure_reason` (string), `first_result` (object — resultUid/status/region/duration/periodStart/output, plus agentUid/agentName when a private location agent ran it, the name being the one at that time), and, after a relapse, ... */
   details?: Record<string, unknown>;
   /** Evidence blobs attached to this incident (spec 2026-08-21-01). Present on the DETAIL endpoint only — the list endpoint never populates it. Today the only kind is `screenshot`: the image a browser check captured when the incident opened or reopened, for checks with the browser `screenshot` option ... */
   attachments?: Array<IncidentAttachment>;
@@ -3451,6 +3636,15 @@ export interface InviteInfoResponse {
   role?: 'admin' | 'user' | 'viewer' | (string & {});
   /** Masked email address the invitation was sent to */
   email?: string;
+  /** What the invited person signs in with instead of choosing a password, when an organization manages the accounts of their mail domain. Since v0.81. */
+  provider?: {
+    name?: string;
+    /** `org` for the identity provider of the organization itself. */
+    type?: string;
+    /** Path that starts the sign-in, for the type `org`. The others start at `/api/v1/auth/{type}/login`. Since v0.81. */
+    loginUrl?: string;
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 }
 
@@ -4532,6 +4726,8 @@ export interface OrgAgent {
   lastSeenAt?: string;
   enrolledAt?: string;
   revokedAt?: string;
+  /** Set while two live processes use the identity of this agent (the same keys): when the second one was first seen. Null once one of the two is gone. */
+  identitySharedSince?: string | null;
   [key: string]: unknown;
 }
 
@@ -4549,6 +4745,59 @@ export interface OrgDependencyGraphResponse {
     edges?: Array<DependencyGraphEdge>;
     [key: string]: unknown;
   };
+  [key: string]: unknown;
+}
+
+export interface OrgDomain {
+  uid: string;
+  /** In lower case and in punycode. */
+  domain: string;
+  /** `failing` is a verified domain whose record is gone. It still counts until `lostAt`. */
+  status: 'pending' | 'verified' | 'failing' | (string & {});
+  /** The DNS record that proves the domain. */
+  record: {
+    type: 'TXT' | (string & {});
+    /** Full name of the record. */
+    name: string;
+    /** Name relative to the DNS zone, which many providers ask for. */
+    host: string;
+    value: string;
+    [key: string]: unknown;
+  };
+  verifiedAt?: string;
+  lastCheckedAt?: string;
+  /** `error` means that the DNS did not answer. */
+  lastCheckResult?: 'found' | 'missing' | 'mismatch' | 'error' | (string & {});
+  /** When a failing domain stops being verified. */
+  lostAt?: string;
+  /** The values of the record, after a check that did not find the expected one. */
+  foundValues?: Array<string>;
+  /** Since when the accounts of the domain only sign in with the identity provider of the organization. Absent when they can use any method. */
+  managedAt?: string;
+  createdAt: string;
+  [key: string]: unknown;
+}
+
+export interface OrgDomainAccounts {
+  /** The members with an address of the domain, first the ones who never signed in with the identity provider. */
+  data: Array<{
+    userUid: string;
+    email: string;
+    name?: string;
+    role: 'owner' | 'admin' | 'user' | 'viewer' | (string & {});
+    /** Last sign-in with the identity provider. Absent when they never did. */
+    signedInAt?: string;
+    [key: string]: unknown;
+  }>;
+  /** How many accounts of the domain are not members. */
+  others: number;
+  /** How many owners can sign in while the identity provider is down: with a passkey, or a password and an authenticator app. */
+  ownersWithSsoFallback: number;
+  [key: string]: unknown;
+}
+
+export interface OrgDomainListResponse {
+  data: Array<OrgDomain>;
   [key: string]: unknown;
 }
 
@@ -4645,6 +4894,12 @@ export interface OrgResult {
   durationP50Ms?: number;
   /** Region identifier (with=region) */
   region?: string;
+  /** The private location agent that ran the result (with=agent, and always on the detail). Only on raw rows of a private region run by an agent of the organization; absent otherwise. The name is the agent's current one. */
+  agent?: {
+    uid: string;
+    name: string;
+    [key: string]: unknown;
+  };
   /** Check slug (with=checkSlug) */
   checkSlug?: string;
   /** Check name (with=checkName) */
@@ -4692,6 +4947,12 @@ export interface OrgSettingsResponse {
   requireTwoFactorEnforcedByServer?: boolean;
   /** How many members have no second factor: those the requirement blocks, or would block once turned on. */
   membersWithoutTwoFactor?: number;
+  /** The identity providers members must sign in with. A session opened any other way gets 403 `SSO_REQUIRED` on the organization's endpoints, except an owner's who signed in with a password and two-factor authentication, or a passkey. API tokens already issued keep working. Empty when any sign-in ... */
+  requiredSsoProviders?: Array<'oidc' | 'saml' | 'ldap' | (string & {})>;
+  /** The identity providers that `requiredSsoProviders` accepts: the one of the organization (`org`) when it is in use, and those of this server. */
+  availableSsoProviders?: Array<AuthProvider>;
+  /** How many owners could still sign in while the identity provider is down: those with a passkey, or a password and an authenticator app. */
+  ownersWithSsoFallback?: number;
   /** The effective audit log retention of the organization, in days. 0 when the server keeps every audit event for ever. */
   auditRetentionDays?: number;
   /** `organization` when an owner raised the retention, `server` when the server window applies. */
@@ -4724,9 +4985,32 @@ export interface OrganizationSummary {
   [key: string]: unknown;
 }
 
+export interface Passkey {
+  uid: string;
+  name: string;
+  /** Name of the authenticator model, when known. */
+  aaguidLabel?: string;
+  transports?: Array<string>;
+  /** Whether the passkey is synced by its provider. */
+  backupState?: boolean;
+  createdAt: string;
+  lastUsedAt?: string;
+  [key: string]: unknown;
+}
+
 export interface PasskeyRegisterBeginRequest {
   /** The password currently on the account. Required unless the account has no password (it then needs a sign-in within the last 10 minutes). */
   currentPassword?: string;
+  [key: string]: unknown;
+}
+
+export interface PasskeyRegisterFinishRequest {
+  /** The `session` returned by `/api/v1/auth/passkeys/register/begin`. */
+  session: string;
+  /** The PublicKeyCredential, as `toJSON()` serializes it. */
+  credential: Record<string, unknown>;
+  /** Display name. Empty names it after the authenticator. */
+  name?: string;
   [key: string]: unknown;
 }
 
@@ -5259,6 +5543,11 @@ export interface ResetPasswordRequest {
   [key: string]: unknown;
 }
 
+export interface ResolveIdentityProviderRefusalRequest {
+  decision: 'same_person' | 'new_person' | (string & {});
+  [key: string]: unknown;
+}
+
 /** Membership rule of an aggregate status page component (issue #1273). Exactly one of `labels` (every non-internal check carrying ALL these exact key=value labels) or `checkUids` (checks picked by hand, UIDs or slugs on input, stored as UIDs). Membership is materialized by the server when checks or ... */
 export interface ResourceSelector {
   labels?: Record<string, string>;
@@ -5549,6 +5838,88 @@ export interface SchedulingReviewResponse {
   [key: string]: unknown;
 }
 
+export interface ScimConnection {
+  /** False on the hosted service until the organization verifies a domain. A connection that lost its last domain can still remove people, but adds nobody. */
+  available: boolean;
+  /** True from the first token until the disconnection, also when every token was revoked. */
+  enabled: boolean;
+  /** The address to give to the identity provider. */
+  baseUrl: string;
+  createdAt?: string;
+  /** The people the identity provider gives access to. */
+  users: number;
+  /** The teams the identity provider manages. */
+  groups: number;
+  /** The tokens that were not revoked, newest first, the expired ones included. */
+  tokens: Array<ScimToken>;
+  [key: string]: unknown;
+}
+
+export interface ScimToken {
+  uid: string;
+  name: string;
+  createdAt: string;
+  /** When the token stops working. Absent when it never expires. */
+  expiresAt?: string;
+  /** The last request made with the token, to the minute. */
+  lastUsedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface SecondFactorRefusal {
+  /** Human-readable error description */
+  title: string;
+  /** Machine-readable error code */
+  code:
+    | 'INTERNAL_ERROR'
+    | 'VALIDATION_ERROR'
+    | 'NOT_FOUND'
+    | 'UNAUTHORIZED'
+    | 'FORBIDDEN'
+    | 'CONFLICT'
+    | 'TEMPLATE_CANNOT_RUN'
+    | 'TEMPLATE_HAS_LINKED_CHECKS'
+    | 'TEMPLATE_SHARING_DISABLED'
+    | 'ORGANIZATION_NOT_FOUND'
+    | 'USER_NOT_FOUND'
+    | 'CHECK_NOT_FOUND'
+    | 'TOKEN_NOT_FOUND'
+    | 'NO_TOKEN'
+    | 'INVALID_TOKEN'
+    | 'INVALID_ORG'
+    | 'INVALID_CREDENTIALS'
+    | 'EMAIL_NOT_CONFIRMED'
+    | 'REGISTRATION_PASSWORD_REQUIRED'
+    | 'LOCAL_LOGIN_DISABLED'
+    | 'CHECK_HAS_ACTIVE_INCIDENTS'
+    | 'INVITE_LOGIN_REQUIRED'
+    | 'INVITE_EMAIL_MISMATCH'
+    | 'EVIDENCE_TOKEN_FORBIDDEN'
+    | 'SSO_REQUIRED'
+    | 'SSO_REQUIRED_FOR_ACTOR'
+    | 'SSO_SIGN_IN_REQUIRED'
+    | 'ACCOUNT_MANAGED'
+    | 'DOMAIN_MANAGED'
+    | 'SSO_SESSION_LIMITED'
+    | (string & {});
+  /** Detailed error explanation */
+  detail?: string;
+  /** With `SSO_SIGN_IN_REQUIRED`: what the accounts of this mail domain sign in with. Since v0.81. */
+  provider?: {
+    name?: string;
+    /** `org` for the identity provider of the organization itself. */
+    type?: string;
+    /** Path that starts the sign-in, for the type `org`. The others start at `/api/v1/auth/{type}/login`. Since v0.81. */
+    loginUrl?: string;
+    [key: string]: unknown;
+  };
+  /** Field-level validation errors (present for VALIDATION_ERROR) */
+  fields?: Array<ValidationErrorField>;
+  /** With `SSO_REQUIRED`, the organization whose provider to sign in with. It is not always the one of the session. Absent when the requirements could not be read. */
+  orgSlug?: string;
+  [key: string]: unknown;
+}
+
 export interface SetCheckChannelsRequest {
   connectionUids: Array<string>;
   [key: string]: unknown;
@@ -5674,6 +6045,66 @@ export interface SlowBaselineRegion {
   limitMs: number;
   /** How many successful probes the median stands on. */
   samples: number;
+  [key: string]: unknown;
+}
+
+export interface SsoLinkConfirmation {
+  accessToken?: string;
+  refreshToken?: string;
+  expiresIn?: number;
+  user?: UserSummary;
+  organization?: OrganizationSummary;
+  /** Available organizations for the user */
+  organizations?: Array<OrganizationMemberSummary>;
+  /** Indicates how the frontend should handle the login result */
+  loginAction?: '' | 'orgRedirect' | 'orgChoice' | 'noOrg' | (string & {});
+  /** The user has TOTP enabled: no session was issued. Send the code (or a recovery code) with `tempToken` to `/api/v1/auth/2fa/verify` (or `/api/v1/auth/2fa/recovery`). The response then carries only this flag and `tempToken`. */
+  requires2Fa?: boolean;
+  /** Short-lived 2FA token, only with `requires2Fa`. It is not a bearer token. */
+  tempToken?: string;
+  /** Where the login was started from. A hint; the dashboard only follows a same-origin path in the session's org. */
+  returnTo?: string;
+  /** Slug of the org that has not admitted the user yet (org-less session only) */
+  membershipPending?: string;
+  /** Login diagnostics of the OIDC group claim: the roles it granted or revoked during this login (`*_kept_last`: a revoke skipped to keep the last admin). Omitted when nothing changed. */
+  roleChanges?: Array<
+    | 'super_admin_granted'
+    | 'super_admin_revoked'
+    | 'super_admin_kept_last'
+    | 'org_owner_granted'
+    | 'org_admin_granted'
+    | 'org_admin_revoked'
+    | 'org_admin_kept_last'
+    | (string & {})
+  >;
+  /** Path to open next, in place of a session, when a mobile app started the sign-in. */
+  continueUrl?: string;
+  [key: string]: unknown;
+}
+
+export interface SsoLinkResponse {
+  organization: {
+    slug: string;
+    name: string;
+    [key: string]: unknown;
+  };
+  /** Name of the identity provider. */
+  provider: string;
+  /** Address of the account to link. */
+  email: string;
+  [key: string]: unknown;
+}
+
+export interface SsoLookupRequest {
+  email: string;
+  [key: string]: unknown;
+}
+
+export interface SsoLookupResponse {
+  /** Name of the identity provider. */
+  name: string;
+  /** Path that starts the sign-in. */
+  loginUrl: string;
   [key: string]: unknown;
 }
 
@@ -6204,6 +6635,10 @@ export interface Team {
   slug: string;
   name: string;
   description?: string;
+  /** True when the identity provider of the organization manages the name and the members of the team over SCIM. They cannot be changed here then. */
+  managedByScim: boolean;
+  /** The organization role the members get, on a team managed over SCIM. Absent when the team gives none. */
+  role?: 'viewer' | 'user' | 'admin' | (string & {});
   members: Array<TeamMember>;
   links: Array<TeamLink>;
   createdAt: string;
@@ -6435,7 +6870,7 @@ export interface TranslationEntry {
   [key: string]: unknown;
 }
 
-/** Hand-written text in other languages, keyed by UI language code (`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `pt-BR`, `pt-PT`). The literal `title` / `bodyMarkdown` stay the status page's own language, so the page's language is rejected as a key. An entry is complete or ... */
+/** Hand-written text in other languages, keyed by UI language code (`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `nl`, `pt-BR`, `pt-PT`). The literal `title` / `bodyMarkdown` stay the status page's own language, so the page's language is rejected as a key. An entry is complete or ... */
 export type Translations = Record<string, TranslationEntry>;
 
 export interface UpdateChannelRequest {
@@ -6537,6 +6972,16 @@ export interface UpdateEscalationPolicyRequest {
   [key: string]: unknown;
 }
 
+export interface UpdateIdentityProviderRequest {
+  name?: string;
+  /** Date of the settings in use, such as `2028-01-31`. An empty string clears it. */
+  secretExpiresOn?: string;
+  joinRole?: 'user' | 'viewer' | (string & {});
+  joinMode?: 'auto' | 'approval' | (string & {});
+  providerTwoFactor?: boolean;
+  [key: string]: unknown;
+}
+
 /** PATCH semantics. ANY field present stamps human_touched_at, which stops the auto-resolve pipeline from closing the incident behind the operator's back. */
 export interface UpdateIncidentPublicationRequest {
   /** Replaces the whole map. `{}` or null clears it. Omit the field to leave it unchanged. Editing the literal text never touches it. */
@@ -6590,6 +7035,12 @@ export interface UpdateOncallScheduleRequest {
   [key: string]: unknown;
 }
 
+export interface UpdateOrgDomainRequest {
+  /** Whether the accounts of the domain only sign in with the identity provider of the organization. */
+  managed?: boolean;
+  [key: string]: unknown;
+}
+
 /** All fields are optional. An omitted field is left untouched; `logoUrl` additionally accepts an explicit null (or empty string) meaning "clear the logo". */
 export interface UpdateOrgProfileRequest {
   /** Display name. Must not be blank. */
@@ -6618,6 +7069,8 @@ export interface UpdateOrgSettingsRequest {
   statusPageAllowedEmbedOrigins?: Array<string>;
   /** Turns the organization's two-factor requirement on or off. Turning it on is refused with 409 `TWO_FACTOR_REQUIRED_FOR_ACTOR` when the caller has no second factor themselves, and emails every member who has none. Turning it off is refused with 409 `TWO_FACTOR_ENFORCED_BY_SERVER` while the ... */
   requireTwoFactor?: boolean;
+  /** Replaces the list of identity providers members must sign in with. An empty array accepts any sign-in method again; omit to leave unchanged. A provider that is not configured on the server is refused with a `VALIDATION_ERROR`, and a list that does not contain the provider of the caller's own ... */
+  requiredSsoProviders?: Array<'oidc' | 'saml' | 'ldap' | (string & {})>;
   /** Owners only: keeps the organization's audit events longer than the server window. 0 removes the organization value (back to the server window); otherwise above the server window and at most the server maximum, else 400 `VALIDATION_ERROR` naming the allowed range. A request carrying it from an admin ... */
   auditRetentionDays?: number;
   [key: string]: unknown;
@@ -6625,7 +7078,7 @@ export interface UpdateOrgSettingsRequest {
 
 /** Partial update. An absent field is left alone; an empty string clears it. */
 export interface UpdatePreferencesRequest {
-  /** en, fr, de, es, zh, ru, pl, ja, ko, it, uk, pt-BR or pt-PT. A full BCP 47 tag (fr-FR) is stored as its language; Portuguese has two variants and a bare pt (or pt-AO) resolves to pt-PT. */
+  /** en, fr, de, es, zh, ru, pl, ja, ko, it, uk, nl, pt-BR or pt-PT. A full BCP 47 tag (fr-FR) is stored as its language; Portuguese has two variants and a bare pt (or pt-AO) resolves to pt-PT. */
   locale?: string;
   /** IANA zone name. */
   timezone?: string;
@@ -6807,6 +7260,8 @@ export interface UpdateTeamRequest {
   slug?: string;
   /** An empty string clears it. */
   description?: string;
+  /** The organization role the members of a team managed over SCIM get. An empty string takes it away. */
+  role?: '' | 'viewer' | 'user' | 'admin' | (string & {});
   [key: string]: unknown;
 }
 
@@ -6933,6 +7388,7 @@ export interface UserPreferences {
     | 'ko'
     | 'it'
     | 'uk'
+    | 'nl'
     | 'pt-BR'
     | 'pt-PT'
     | (string & {});
@@ -6959,8 +7415,28 @@ export interface UserSummary {
   mustChangeEmail?: boolean;
   /** True when the organization of this session requires two-factor authentication and the account has no second factor yet. The session reaches only GET /auth/me, POST /auth/logout, the TOTP setup and passkey registration endpoints, POST /auth/change-password and POST /auth/switch-org; the ... */
   twoFactorEnrollmentRequired?: boolean;
-  /** True when the organization of this session requires two-factor authentication, the account's only second factor is a passkey, and the session was opened without it (a password, LDAP or identity provider sign-in). The organization's endpoints answer 403 with code TWO_FACTOR_STEP_UP_REQUIRED until ... */
+  /** True when the organization of this session requires two-factor authentication, the account has a second factor, and the session did not prove one (a password, LDAP or identity provider sign-in of an account with a passkey, or a session opened before the account turned TOTP on). The organization's ... */
   twoFactorStepUpRequired?: boolean;
+  /** The identity providers to sign in with again, when the organization of this session requires single sign-on and refuses the way the session was opened. The organization's endpoints answer 403 with code SSO_REQUIRED. For an account that an organization manages (`managedBy`), every endpoint does but ... */
+  ssoRequired?: Array<AuthProvider>;
+  /** The organization that manages the accounts of this mail domain. The account signs in with its identity provider, and can neither change its address nor create an organization. Omitted when nobody manages the account. Since v0.81. */
+  managedBy?: {
+    domain: string;
+    organization: string;
+    /** Name of the identity provider. */
+    provider: string;
+    /** True when the session was not opened with that provider: every other request answers 403 `SSO_REQUIRED`, in every organization. Omitted otherwise. */
+    refused?: boolean;
+    [key: string]: unknown;
+  };
+  /** The only organization that this session opens. The identity provider of an organization signed in an account outside its domains: the other organizations and the settings of the account answer 403 with code `SSO_SESSION_LIMITED` until the person signs in another way. Omitted for a session that ... */
+  limitedTo?: {
+    slug: string;
+    organization: string;
+    /** Name of the identity provider. */
+    provider: string;
+    [key: string]: unknown;
+  };
   preferences?: UserPreferences;
   [key: string]: unknown;
 }
