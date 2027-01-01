@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.15.0](https://github.com/solidping/typescript/compare/v0.14.0...v0.15.0) (2027-01-01)
+
+The client now follows the SolidPing API up to v0.81.0, which brings single sign-on and SCIM to organizations.
+
+### Features
+
+* **api:** single sign-on: give an organization its own identity provider: create, update and delete it (`createIdentityProvider`, `updateIdentityProvider`, `deleteIdentityProvider`), prepare its settings as a draft (`saveIdentityProviderDraft`), try them (`startIdentityProviderTest`, `getIdentityProviderTest`) and put them in use (`activateIdentityProvider`); the sign-ins it refused can be listed and resolved (`listIdentityProviderRefusals`, `resolveIdentityProviderRefusal`). Most of these operations also exist for the identity provider of the whole server, with the suffix `OfServer` ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** single sign-on: verify the mail domains of an organization and have their accounts sign in only with its identity provider (`addOrgDomain`, `checkOrgDomain`, `updateOrgDomain`, `listOrgDomains`, `listOrgDomainAccounts`) ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** single sign-on: require it for an organization (`requiredSsoProviders` in `UpdateOrgSettingsRequest`); the `Error` type has the matching codes, such as `SSO_REQUIRED` and `SSO_SIGN_IN_REQUIRED`, and `UserSummary` says what the session is missing (`ssoRequired`, `managedBy`, `limitedTo`) ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** single sign-on: find the identity provider of an email address (`lookupSsoProvider`), list the one of an organization first (`org` in `listAuthProviders`), and link an existing account to it (`getSsoLink`, `confirmSsoLink`) ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** SCIM: manage members and teams from an identity provider (`getScimConnection`, `createScimToken`, `revokeScimToken`, `deleteScimConnection`); `Team` says whether it is managed this way (`managedByScim`) and the role it gives (`role`) ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** two-factor authentication: prove the second factor in a session already open (`stepUp2FA`), finish the registration of a passkey (`finishPasskeyRegistration`), and get a new access token when two-factor authentication is switched on (`accessToken` in `Confirm2FAResponse`) ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** results: see which agent of a private location ran a result (`agent`) and filter the results by agent (`agentUid`) ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** `CheckTypeInfo` says whether a check type accepts a script that judges its result (`supportsResultScript`), `OrgAgent` when a second process started to use the identity of the agent (`identitySharedSince`), and `EscalationPolicy` whether it is the default one (`isDefault`) ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** `ConfirmRegistrationRequest` takes the `password` chosen at sign-up, needed without the `sign_up` cookie (error code `REGISTRATION_PASSWORD_REQUIRED`); Dutch (`nl`) is a new language ([#50](https://github.com/solidping/typescript/issues/50))
+* **api:** SolidPing API bumped from v0.80.0 to v0.81.0 ([#50](https://github.com/solidping/typescript/issues/50)) ([d7c8c7d](https://github.com/solidping/typescript/commit/d7c8c7d7cec5c41dea6c2ee9eada165fcd572f14))
+
 ## [0.14.0](https://github.com/solidping/typescript/compare/v0.13.0...v0.14.0) (2026-12-29)
 
 The client now follows the SolidPing API up to v0.80.0. The API is the same as in v0.79.1, so no operation, type or documentation changes in the client.
