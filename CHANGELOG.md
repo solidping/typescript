@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.16.0](https://github.com/solidping/typescript/compare/v0.15.0...v0.16.0) (2027-01-02)
+
+The client now follows the SolidPing API up to v0.82.0, which brings heartbeats on a cron schedule, incidents opened by other tools and on-call schedules with hours.
+
+**Breaking (types):** an on-call schedule can now leave hours without anybody, so `userUid` is `string | null` in `OncallPreviewSlot`. Code that reads it as a `string` has to handle `null`.
+
+### Features
+
+* **api:** heartbeats: expect a job at the times of a cron expression (`schedule`), choose how late its signal may be (`graceSeconds`) and how long a run may last (`maxRunSeconds`), see what a heartbeat received and what it waits for (`heartbeat` in `Check`), and preview the next times of an expression (`previewSchedule`) ([#52](https://github.com/solidping/typescript/issues/52))
+* **api:** incidents: open and close them from the alerts of another tool (`receiveAlert`, with an integration of type `alerts`); an incident names the source that opened it (`alertSource`) and the list can be filtered by source (`integrationUid` in `listIncidents`) ([#52](https://github.com/solidping/typescript/issues/52))
+* **api:** incidents: `IncidentDetail` says who resolved the incident (`resolvedBy`) and how it closed (`resolutionType`) ([#52](https://github.com/solidping/typescript/issues/52))
+* **api:** on-call: give a schedule its hours (`activeHours`) and the schedule that answers outside them (`offHoursScheduleUid`), see when somebody is on call again (`nextActiveAt`), and preview a schedule before saving it (`previewOncallScheduleDraft`); a preview slot names the schedule and the override behind it (`scheduleUid`, `overrideUid`) ([#52](https://github.com/solidping/typescript/issues/52))
+* **api:** status pages: subscribe to chosen components of a page (`componentUids`), and change them later as an admin (`updateStatusPageSubscriber`) or as the subscriber, with the link of the emails (`getManagedStatusPageSubscription`, `updateManagedStatusPageSubscription`) ([#52](https://github.com/solidping/typescript/issues/52))
+* **api:** `CreateChannelRequest` takes a `slug`, `ReportSchedule` gives the number of recipients (`recipientCount`), and `SystemWorker` says when an agent counts as offline (`offlineAfterSeconds`, `maxIdleSeconds`) and whether it ignored an upgrade (`upgradeIgnored`) ([#52](https://github.com/solidping/typescript/issues/52))
+* **api:** SolidPing API bumped from v0.81.0 to v0.82.0 ([#52](https://github.com/solidping/typescript/issues/52)) ([f5538b6](https://github.com/solidping/typescript/commit/f5538b6d33572581ed852f35e646f2f6b5776916))
+
 ## [0.15.0](https://github.com/solidping/typescript/compare/v0.14.0...v0.15.0) (2027-01-01)
 
 The client now follows the SolidPing API up to v0.81.0, which brings single sign-on and SCIM to organizations.
