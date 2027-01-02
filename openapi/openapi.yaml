@@ -479,6 +479,8 @@ paths:
         judged exactly as for agents: `versionSupported` is false below the
         oldest version the server still serves in full, `outdated` below
         `minVersion`, and a `null` version means the worker never reported one.
+        An agent with its own versions (`description.software` is not
+        `solidping`) is never unsupported nor outdated.
         Replaces `GET /system/agents`.
       security:
         - bearerAuth: []
@@ -1353,6 +1355,21 @@ paths:
                 $ref: "#/components/schemas/LoginResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: >-
+            `RATE_LIMITED`: too many failed sign-ins on this account, from this
+            address (10 in 15 minutes) or from all of them (100 in 1 hour). The
+            right password is refused too. The same answer comes for an account
+            that does not exist.
+          headers:
+            Retry-After:
+              description: Seconds until a sign-in is accepted again.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/auth/logout:
     post:
@@ -1728,8 +1745,9 @@ paths:
       summary: Sign in with the identity provider of an organization
       description: >
         Sends the browser to the provider. This is also the address for the tile of the
-        application at the provider (OpenID Connect third-party initiated login). Since
-        v0.81.
+        application at the provider (OpenID Connect third-party initiated login). It sets
+        a cookie that ties the sign-in to the browser, and redirects to the base URL first
+        when it is opened on another host. Since v0.81.
       operationId: ssoLogin
       security: []
       parameters:
@@ -1772,7 +1790,8 @@ paths:
       tags: [Authentication]
       summary: Callback of the identity provider of an organization
       description: >
-        The provider sends the browser here, with the code of the sign-in.
+        The provider sends the browser here, with the code of the sign-in. Another browser
+        than the one that started it is refused (`INVALID_STATE`).
       operationId: ssoCallback
       security: []
       parameters:
@@ -4026,6 +4045,53 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/orgs/{org}/schedule-preview:
+    get:
+      tags: [Checks]
+      summary: Preview a cron expression
+      description: >-
+        The next five occurrences of a cron expression with the time of the alert
+        of each, and the shortest and longest time between two occurrences. Writes
+        nothing. Since v0.82.
+      operationId: previewSchedule
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: cron
+          in: query
+          required: true
+          schema: {type: string, maxLength: 256}
+          description: The cron expression, e.g. `15 3 * * 1-5`. At most 256 bytes.
+        - name: timezone
+          in: query
+          schema: {type: string}
+          description: IANA timezone, `UTC` when absent.
+        - name: graceSeconds
+          in: query
+          schema: {type: integer, minimum: 0}
+          description: The grace time, 0 when absent.
+      responses:
+        "200":
+          description: The next occurrences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePreview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: >-
+            The expression, the timezone or the grace time is refused
+            (`VALIDATION_ERROR`, the field is named `schedule.cron`,
+            `schedule.timezone` or `graceSeconds`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/orgs/{org}/checks/validate:
     post:
       tags: [Checks]
@@ -7036,6 +7102,80 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # Incident APIs
+  /api/v1/alerts/{org}/{source}:
+    post:
+      tags: [Incidents]
+      summary: Receive an alert of another tool
+      description: >-
+        The address of an alert source (integration of type `alerts`). Takes the
+        webhook payload of Alertmanager, which Grafana also sends; other tools
+        send the same fields with a template. One message is one alert group: it
+        opens an incident, updates the open one of the same `groupKey`, or closes
+        it. Every field is optional, an unknown one is ignored, and so is a field
+        of an unexpected type. The source's token is sent as
+        `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a
+        header. Any `Content-Type` is accepted. Not rate limited.
+      operationId: receiveAlert
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: source
+          in: path
+          required: true
+          description: Slug or UID of the alert source
+          schema:
+            type: string
+        - name: token
+          in: query
+          description: Token of the source, when it is not in the Authorization header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertMessage"
+      responses:
+        "200":
+          description: Alert accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertReceipt"
+        "400":
+          description: The body is not a JSON object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Wrong or missing token, or unknown source (the same answer)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The source is disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The body is larger than 1 MiB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: >-
+            100 incidents of this source are open and this alert would open one
+            more. Updates and ends always pass.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/orgs/{org}/incidents:
     get:
       tags: [Incidents]
@@ -7060,6 +7200,14 @@ paths:
           description: Filter by state (comma-separated, e.g., "active,resolved")
           schema:
             type: string
+        - name: integrationUid
+          in: query
+          description: >-
+            Only the incidents this alert source (integration of type `alerts`)
+            opened. A value that is not a UUID answers 400 VALIDATION_ERROR.
+          schema:
+            type: string
+            format: uuid
         - name: kind
           in: query
           description: >-
@@ -7137,7 +7285,7 @@ paths:
         customers complain"), with `source: declared`. It may cover any number
         of checks and check groups (at most 50 in total), or none. The check
         pipeline never matches, bumps or auto-resolves a declared incident:
-        only a human resolves it. While it is open, the checks it covers
+        only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers
         (directly, or as members of a covered group, resolved live) still open
         their own incidents, attached to it (`causedByIncidentUid`) and
         suppressed (`pagingSuppressed`): they do not page. Their incidents
@@ -8025,8 +8173,10 @@ paths:
           description: >
             With Telegram sign-in on, the account has no password and the
             session's sign-in is more than 10 minutes old (error code
-            `REAUTHENTICATION_REQUIRED`); or the request runs under
-            impersonation or a personal access token.
+            `REAUTHENTICATION_REQUIRED`); or the session only opens one
+            organization (error code `SSO_SESSION_LIMITED`, with Telegram
+            sign-in on or off); or the request runs under impersonation or a
+            personal access token.
           content:
             application/json:
               schema:
@@ -8085,7 +8235,9 @@ paths:
           description: >
             The account has no password and the session's sign-in is more than
             10 minutes old (error code `REAUTHENTICATION_REQUIRED`), or the
-            request runs under impersonation or a personal access token.
+            session only opens one organization (error code
+            `SSO_SESSION_LIMITED`), or the request runs under impersonation or
+            a personal access token.
           content:
             application/json:
               schema:
@@ -8238,6 +8390,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/v1/orgs/{org}/channels/{uid}:
     get:
@@ -8294,6 +8448,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     delete:
       tags: [Channels]
       summary: Delete a notification channel
@@ -11377,6 +11533,12 @@ paths:
         and the URL is itself a credential. Webhook and Slack deliveries are
         registered by an operator through
         POST .../subscribers/endpoints instead.
+
+
+        `componentUids` limits the subscription to some components of the page.
+        The choice takes effect when the address is confirmed. A confirmed
+        address that submits the form again gets a link to change its
+        subscription by email; the answer here stays the same.
       operationId: subscribeToStatusPage
       parameters:
         - $ref: "#/components/parameters/OrgPath"
@@ -11483,6 +11645,123 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Status Pages]
+      summary: Change the components a webhook or Slack delivery follows
+      description: >-
+        Only the components can change: the URL and the signing secret stay as
+        they are. An email subscription is refused with VALIDATION_ERROR, only
+        the subscriber changes it, from the link in their emails.
+      operationId: updateStatusPageSubscriber
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - $ref: "#/components/parameters/StatusPageUidPath"
+        - $ref: "#/components/parameters/SubscriberUidPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSubscriptionComponentsRequest"
+      responses:
+        "200":
+          description: The updated subscription.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StatusPageSubscriber"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/public/status-subscribers/manage:
+    get:
+      tags: [Status Pages]
+      summary: Read the email subscription a manage link points at
+      description: >-
+        Public: the signed token of the link is the authorization. Reading
+        changes nothing. The answer carries no component name, so it says
+        nothing about a password-protected page.
+      operationId: getManagedStatusPageSubscription
+      parameters:
+        - $ref: "#/components/parameters/StatusSubscriptionToken"
+      responses:
+        "200":
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ManagedStatusPageSubscription"
+        "404":
+          description: >-
+            The token is unknown or altered, the address unsubscribed, or the
+            subscription is for one incident.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: >-
+            The link has expired (code SUBSCRIPTION_LINK_EXPIRED). The
+            subscriber can have a fresh one sent to their own address.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags: [Status Pages]
+      summary: Change the components an email subscription follows
+      description: >-
+        Public: the signed token of the link is the authorization. Applies at
+        once, without a new confirmation.
+      operationId: updateManagedStatusPageSubscription
+      parameters:
+        - $ref: "#/components/parameters/StatusSubscriptionToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSubscriptionComponentsRequest"
+      responses:
+        "200":
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ManagedStatusPageSubscription"
+        "404":
+          description: >-
+            The token is unknown or altered, the address unsubscribed, or the
+            subscription is for one incident.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: >-
+            The link has expired (code SUBSCRIPTION_LINK_EXPIRED). The
+            subscriber can have a fresh one sent to their own address.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # Incident publication APIs (spec 2026-08-19-08)
   /api/v1/orgs/{org}/status-pages/{statusPageUid}/incidents:
@@ -12279,7 +12558,9 @@ paths:
         authenticated caller (or to `recipient`). It answers at once with the job
         uid. It never fans out to the schedule's recipient list. Returns 409
         instead of 202 when the resolved recipient is on the organization's
-        suppression list, since nothing is queued in that case.
+        suppression list, since nothing is queued in that case. At most 20
+        tests per hour are queued for an organization, and 3 per hour for an
+        address that is not the caller's, all organizations together.
       operationId: testReportSchedule
       security:
         - bearerAuth: []
@@ -12315,6 +12596,19 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          description: >-
+            `RATE_LIMITED`: too many test reports in the last hour for the
+            organization or for this address. Nothing is queued.
+          headers:
+            Retry-After:
+              description: Seconds until a test is accepted again.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/orgs/{org}/maintenance-windows:
     get:
@@ -13368,6 +13662,47 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/orgs/{org}/on-call-schedules/preview:
+    post:
+      tags: [On-Call Schedules]
+      summary: Preview an on-call schedule that is not saved
+      description: Writes nothing. Answers like the preview of a saved schedule.
+      operationId: previewOncallScheduleDraft
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: from
+          in: query
+          description: Window start (RFC3339). Defaults to now.
+          schema:
+            type: string
+            format: date-time
+        - name: days
+          in: query
+          description: Window length in days (1-365, default 14)
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewOncallScheduleRequest"
+      responses:
+        "200":
+          description: Preview slots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OncallPreviewResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/orgs/{org}/on-call-schedules/{uid}:
     get:
       tags: [On-Call Schedules]
@@ -13433,6 +13768,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          description: Other schedules hand over to this one outside their hours. The message names them.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/orgs/{org}/on-call-schedules/{uid}/preview:
     get:
@@ -14570,8 +14911,9 @@ paths:
       summary: Start a test sign-in
       description: >
         Signs somebody in with the settings being prepared, or with the ones in use when
-        nothing is. It never creates, links nor signs in an account. Open `url` in a
-        browser, then read the result. Owner only.
+        nothing is. It never creates, links nor signs in an account. Open `url` in the
+        browser that made this call, which gets a cookie for it, then read the result. A
+        call from a page of another host than the base URL is a conflict. Owner only.
       operationId: startIdentityProviderTest
       security:
         - bearerAuth: []
@@ -14882,8 +15224,9 @@ paths:
       summary: Start a test sign-in of the server
       description: >
         Signs somebody in with the settings being prepared, or with the ones in use when
-        nothing is. It never creates, links nor signs in an account. Open `url` in a
-        browser, then read the result. Super admin only.
+        nothing is. It never creates, links nor signs in an account. Open `url` in the
+        browser that made this call, which gets a cookie for it, then read the result. A
+        call from a page of another host than the base URL is a conflict. Super admin only.
       operationId: startIdentityProviderTestOfServer
       security:
         - bearerAuth: []
@@ -16541,6 +16884,14 @@ components:
         publication sub-routes need both an incident UID and a publication UID
         in the same path, so the incident half is named explicitly.
 
+    StatusSubscriptionToken:
+      name: token
+      in: query
+      required: true
+      description: Signed token of the link in the subscriber's emails.
+      schema:
+        type: string
+
     SubscriberUidPath:
       name: uid
       in: path
@@ -17423,7 +17774,9 @@ components:
             - SSO_SESSION_LIMITED
         detail:
           type: string
-          description: Detailed error explanation
+          description: >
+            Detailed error explanation. Absent from a `500` answer: the error is
+            in the log of the server.
         provider:
           allOf:
             - $ref: "#/components/schemas/AuthProvider"
@@ -19978,6 +20331,32 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/CheckSchedule"
+          description: >-
+            When the job of a heartbeat runs, instead of `period`. Absent for a
+            heartbeat at a regular interval and for every other type.
+        graceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31622400
+          description: >-
+            Heartbeat only: how long an expected signal may be late before the
+            alert. With a schedule or a grace time the incident opens at the end of
+            the grace and closes at the first good signal, so
+            `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any
+            other value is refused. With a schedule it must be shorter than the
+            shortest time between two occurrences.
+        maxRunSeconds:
+          type: integer
+          minimum: 1
+          maximum: 31622400
+          description: >-
+            Heartbeat only: how long a run may last after its `running` signal
+            before the alert.
+        heartbeat:
+          $ref: "#/components/schemas/CheckHeartbeat"
         quietIncidents:
           type: boolean
           default: false
@@ -20744,6 +21123,30 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/CheckSchedule"
+          description: >-
+            When the job of a heartbeat runs, instead of `period`. Absent for a
+            heartbeat at a regular interval and for every other type.
+        graceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31622400
+          description: >-
+            Heartbeat only: how long an expected signal may be late before the
+            alert. With a schedule or a grace time the incident opens at the end of
+            the grace and closes at the first good signal, so
+            `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any
+            other value is refused. With a schedule it must be shorter than the
+            shortest time between two occurrences.
+        maxRunSeconds:
+          type: integer
+          minimum: 1
+          maximum: 31622400
+          description: >-
+            Heartbeat only: how long a run may last after its `running` signal
+            before the alert.
         quietIncidents:
           type: boolean
           default: false
@@ -21053,6 +21456,35 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any. Omit to leave unchanged.
+        schedule:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/CheckSchedule"
+          description: >-
+            When the job of a heartbeat runs, instead of `period`. Omit to leave
+            unchanged. `null`, sent with a `period`, goes back to a regular
+            interval. Sent with a `period`, or a `period` alone on a check that has
+            a schedule, is a `VALIDATION_ERROR`.
+        graceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31622400
+          nullable: true
+          description: >-
+            Heartbeat only: how long an expected signal may be late before the
+            alert. With a schedule or a grace time the incident opens at the end of
+            the grace and closes at the first good signal, so
+            `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any
+            other value is refused. With a schedule it must be shorter than the
+            shortest time between two occurrences. Omit to leave unchanged, `null` removes it.
+        maxRunSeconds:
+          type: integer
+          minimum: 1
+          maximum: 31622400
+          nullable: true
+          description: >-
+            Heartbeat only: how long a run may last after its `running` signal
+            before the alert. Omit to leave unchanged, `null` removes it.
         quietIncidents:
           type: boolean
           description: >-
@@ -21099,6 +21531,35 @@ components:
             Sent explicitly by import/apply: `null` moves a check back to the
             organization default; omit to leave unchanged.
           example: 3600
+        schedule:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/CheckSchedule"
+          description: >-
+            When the job of a heartbeat runs, instead of `period`. Omit to leave
+            unchanged. `null`, sent with a `period`, goes back to a regular
+            interval. Sent with a `period`, or a `period` alone on a check that has
+            a schedule, is a `VALIDATION_ERROR`.
+        graceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31622400
+          nullable: true
+          description: >-
+            Heartbeat only: how long an expected signal may be late before the
+            alert. With a schedule or a grace time the incident opens at the end of
+            the grace and closes at the first good signal, so
+            `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any
+            other value is refused. With a schedule it must be shorter than the
+            shortest time between two occurrences. Omit to leave unchanged, `null` removes it.
+        maxRunSeconds:
+          type: integer
+          minimum: 1
+          maximum: 31622400
+          nullable: true
+          description: >-
+            Heartbeat only: how long a run may last after its `running` signal
+            before the alert. Omit to leave unchanged, `null` removes it.
         quietIncidents:
           type: boolean
           default: false
@@ -21371,6 +21832,10 @@ components:
         period:
           type: string
           example: "00:01:00"
+        schedule:
+          $ref: "#/components/schemas/CheckSchedule"
+        graceSeconds: {type: integer}
+        maxRunSeconds: {type: integer}
         labels:
           type: object
           additionalProperties:
@@ -21457,6 +21922,73 @@ components:
                     items:
                       $ref: "#/components/schemas/CheckFieldChange"
 
+    CheckSchedule:
+      type: object
+      required: [cron]
+      description: The times a heartbeat expects its job (since v0.82).
+      properties:
+        cron:
+          type: string
+          maxLength: 256
+          description: >-
+            A cron expression of five fields, or a macro (`@hourly`, `@daily`,
+            `@weekly`, `@monthly`, `@yearly`). At most 256 bytes.
+          example: "15 3 * * 1-5"
+        timezone:
+          type: string
+          description: IANA timezone the expression is read in. `UTC` when absent.
+          example: Europe/Paris
+    CheckHeartbeat:
+      type: object
+      readOnly: true
+      description: What a heartbeat received and what it waits for. Absent for every other type.
+      properties:
+        expectedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the next signal is expected. Absent while the check is disabled,
+            and for a heartbeat at a regular interval that received nothing yet.
+        deadlineAt:
+          type: string
+          format: date-time
+          description: >-
+            When the absence of the signal opens an incident, or when the run in
+            progress has lasted too long. Absent for a heartbeat without a schedule
+            or a grace time and with no run in progress.
+        lastBeatAt:
+          type: string
+          format: date-time
+          description: Time of the last signal.
+        runStartedAt:
+          type: string
+          format: date-time
+          description: Set while a run is in progress.
+    SchedulePreview:
+      type: object
+      required: [occurrences, shortestGapSeconds, longestGapSeconds]
+      properties:
+        occurrences:
+          type: array
+          description: The next five occurrences.
+          items:
+            type: object
+            required: [expectedAt, deadlineAt]
+            properties:
+              expectedAt:
+                type: string
+                format: date-time
+                description: When the signal is expected, with the offset of the timezone.
+              deadlineAt:
+                type: string
+                format: date-time
+                description: The end of the grace time, when the alert goes out.
+        shortestGapSeconds:
+          type: integer
+          description: The shortest time between two occurrences. The grace time must be shorter.
+        longestGapSeconds:
+          type: integer
+          description: The longest time between two occurrences, stored as the period of the check.
     ValidateCheckRequest:
       type: object
       required: [type, config]
@@ -21512,6 +22044,20 @@ components:
             Proposed execution interval (`HH:MM:SS` or a Go duration). Optional;
             when absent, neither the per-type period bounds nor the
             checks-per-minute projection are evaluated.
+        schedule:
+          $ref: "#/components/schemas/CheckSchedule"
+        graceSeconds:
+          type: integer
+          description: Heartbeat only. Validated by the same rules as create.
+        maxRunSeconds:
+          type: integer
+          description: Heartbeat only. Validated by the same rules as create.
+        confirmationPeriodSeconds:
+          type: integer
+          description: Validated against the schedule and the grace time of a heartbeat.
+        recoveryPeriodSeconds:
+          type: integer
+          description: Validated against the schedule and the grace time of a heartbeat.
         enabled:
           type: boolean
           description: >
@@ -22484,6 +23030,65 @@ components:
         pagination:
           $ref: "#/components/schemas/CursorPagination"
 
+    AlertMessage:
+      type: object
+      additionalProperties: true
+      description: One alert group of another tool. Every field is optional.
+      properties:
+        status:
+          type: string
+          description: >-
+            `resolved`, `ok` and `recovered` (any case) close the incident. Any
+            other value, or none, is firing.
+          example: firing
+        groupKey:
+          type: string
+          description: >-
+            Identifier of the alert in the tool, which links its end to its
+            start. Missing: the title.
+        title:
+          type: string
+          description: >-
+            Title of the incident, cut at 150 characters. Missing:
+            `commonAnnotations.summary`, else `commonLabels.alertname`, else
+            "Alert from <source>".
+        message:
+          type: string
+          description: >-
+            Description of the incident, cut at 3,000 characters. Missing:
+            `commonAnnotations.description`.
+        externalURL:
+          type: string
+          description: Link to the tool (http or https)
+        commonLabels:
+          type: object
+          additionalProperties: true
+        commonAnnotations:
+          type: object
+          additionalProperties: true
+        alerts:
+          type: array
+          description: >-
+            The alerts of the group. The incident keeps the first 50, with
+            `status`, `labels`, `annotations.summary`, `startsAt` and
+            `generatorURL`.
+          items:
+            type: object
+            additionalProperties: true
+
+    AlertReceipt:
+      type: object
+      required: [result]
+      properties:
+        result:
+          type: string
+          enum: [opened, updated, resolved, ignored]
+          description: "`ignored`: the alert ended and no incident was open for it."
+        incidentUid:
+          type: string
+          format: uuid
+          description: Absent when `result` is `ignored`
+
     IncidentDetail:
       type: object
       properties:
@@ -22511,8 +23116,34 @@ components:
           enum: [check, declared]
           description: >-
             Who opened the incident: `check` (the check pipeline, auto-resolved
-            on recovery) or `declared` (a human, from Slack or the API; only a
-            human resolves it).
+            on recovery) or `declared` (a human, from Slack or the API, or an
+            alert source, then named by `alertSource`; only a person, or the
+            source that opened it, resolves it).
+        alertSource:
+          type: object
+          nullable: true
+          description: >-
+            The alert source (integration of type `alerts`) that opened the
+            incident, still named once deleted. Null when a check or a person
+            opened it.
+          required: [uid, slug, name]
+          properties:
+            uid:
+              type: string
+              format: uuid
+            slug:
+              type: string
+            name:
+              type: string
+        resolvedBy:
+          type: string
+          format: uuid
+        resolutionType:
+          type: string
+          description: >-
+            How a resolved incident closed: auto, manual, expired, escalated,
+            disabled, check_deleted, check_disabled or source_removed (the alert
+            source that opened it was deleted or disabled).
         severity:
           type: string
           enum: [critical, major, minor]
@@ -22605,7 +23236,9 @@ components:
           additionalProperties: true
           description: >-
             Snapshot of the failing result captured at incident open/reopen:
-            `failure_reason` (string), `first_result` (object —
+            `alerts`, `alertCount` and `externalUrl` on an incident of an alert
+            source (the first 50 alerts of the group, how many it has, and the link
+            to the tool); `failure_reason` (string), `first_result` (object —
             resultUid/status/region/duration/periodStart/output, plus
             agentUid/agentName when a private location agent ran it, the name
             being the one at that time), and, after a relapse, `last_failure`
@@ -23476,12 +24109,15 @@ components:
           format: uuid
         type:
           type: string
-          description: Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...)
+          description: Integration type (slack, discord, webhook, email, otlp-logs, syslog, alerts, ...)
         name:
           type: string
         slug:
           type: string
-          description: Optional per-organization-unique manifest key set by `sp apply`.
+          description: >-
+            Optional per-organization-unique manifest key set by `sp apply`. An
+            integration of type `alerts` always has one: it is part of the address
+            the other tool posts to, and the server makes it from the name.
         managedBy:
           type: string
           description: Name of the `sp apply` manifest that owns this channel.
@@ -23544,7 +24180,8 @@ components:
             True when credential settings were masked because the caller is not an org admin:
             webhook URLs (`settings.webhook_url` of discord, googlechat, mattermost, msteams and
             slack-webhook, `settings.url` of webhook) keep only their scheme and host
-            (`https://hooks.slack.com/…`), and webhook header values and signing secrets become `…`.
+            (`https://hooks.slack.com/…`), and webhook header values, signing secrets and the token of
+            an alert source (`settings.token` of alerts) become `…`.
             Absent for admins, owners and super admins, who get the stored values.
 
     AuditStreamRequest:
@@ -23645,9 +24282,14 @@ components:
       properties:
         type:
           type: string
-          description: Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...)
+          description: Integration type (slack, discord, webhook, email, otlp-logs, syslog, alerts, ...)
         name:
           type: string
+        slug:
+          type: string
+          description: >-
+            Optional, unique in the organization (409 when taken). Omitted for
+            an integration of type `alerts`: made from the name.
         enabled:
           type: boolean
         isDefault:
@@ -25561,7 +26203,7 @@ components:
 
     StatusPageSubscriber:
       type: object
-      required: [uid, channel, scope, confirmed, createdAt]
+      required: [uid, channel, scope, componentUids, confirmed, createdAt]
       properties:
         uid:
           type: string
@@ -25593,6 +26235,16 @@ components:
         incidentUid:
           type: string
           format: uuid
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components of the page the subscription follows. Null is the whole
+            page. An empty list follows no component any more: it only gets the
+            general announcements. Always present.
         confirmed:
           type: boolean
         createdAt:
@@ -25626,6 +26278,16 @@ components:
           type: string
           format: uuid
           description: Required when scope is "incident".
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components of the page to follow. Absent or null is the whole page.
+            An empty list, a UID that is not a live component of the page, or a
+            list with scope "incident" is a VALIDATION_ERROR.
 
     CreateStatusPageEndpointSubscriberRequest:
       type: object
@@ -25652,6 +26314,51 @@ components:
         incidentUid:
           type: string
           format: uuid
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components of the page this delivery follows. Absent or null is the
+            whole page; the rules are those of StatusPageSubscribeRequest.
+
+    UpdateSubscriptionComponentsRequest:
+      type: object
+      required: [componentUids]
+      properties:
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components of the page to follow, or null for the whole page. The
+            field must be present. An empty list, or a UID that is not a live
+            component of the page, is a VALIDATION_ERROR.
+
+    ManagedStatusPageSubscription:
+      type: object
+      required: [email, statusPageUid, componentUids]
+      properties:
+        email:
+          type: string
+          description: Masked address, e.g. "a***@acme.com".
+        statusPageUid:
+          type: string
+          format: uuid
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components the subscription follows. Null is the whole page. An
+            empty list means the chosen components left the page: only the
+            general announcements still arrive.
 
     StatusPageEndpointSubscriber:
       allOf:
@@ -25848,8 +26555,10 @@ components:
           format: uuid
           nullable: true
           description: >-
-            Set/change the incident, or clear it with null. Omit the field to
-            leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
+            Set/change the incident, or clear it with null. It must belong to
+            the organization (404 otherwise) and match the update's check, which
+            is filled from the incident when the update has none. Omit the field
+            to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
         title:
           type: string
         bodyMarkdown:
@@ -25894,6 +26603,9 @@ components:
           type: string
         config:
           type: object
+          description: |
+            Empty for a viewer on the jobs that send an email (`email`,
+            `report_test_send`): it holds the recipient's address.
         status:
           type: string
           enum: [pending, running, completed, failed, cancelled]
@@ -27154,9 +27866,15 @@ components:
           type: string
         recipients:
           type: array
-          description: PII — returned only to the organization's own admins.
+          description: |
+            PII, returned only to members who can edit report schedules (role
+            `user` and above). Always empty for a viewer: read
+            `recipientCount` to tell a schedule without recipients.
           items:
             type: string
+        recipientCount:
+          type: integer
+          description: Number of recipients, returned to every member.
         checkUids:
           type: array
           items:
@@ -28482,6 +29200,15 @@ components:
           description: Where the agent runs (kubernetes, docker, podman, binary), agents only
         selfUpdated:
           type: boolean
+        upgradeIgnored:
+          type: boolean
+          description: The server asked the agent to upgrade and it came back on its old version
+        maxIdleSeconds:
+          type: integer
+          description: The longest silence the agent asked for on its connection. Absent when none
+        offlineAfterSeconds:
+          type: integer
+          description: How long the agent may stay silent before it counts as offline, agents only
         system:
           type: object
           nullable: true
@@ -28822,6 +29549,39 @@ components:
           type: string
         email:
           type: string
+        scheduleUid:
+          type: string
+          format: uuid
+          description: >-
+            The schedule that answered: this one, or the one that takes over
+            outside its hours.
+
+    OncallActiveHoursRange:
+      type: object
+      description: >-
+        A range of hours on the clock of the schedule's timezone. It belongs to
+        the days it starts: one that ends at or before its start ends the next
+        day, and one that ends at its start lasts 24 hours.
+      required: [days, from, to]
+      properties:
+        days:
+          type: array
+          description: Days the range starts, 0 (Mon) .. 6 (Sun), each one once
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+        from:
+          type: string
+          description: HH:MM (24h)
+          example: "09:00"
+        to:
+          type: string
+          description: HH:MM (24h)
+          example: "18:00"
 
     OncallSchedule:
       type: object
@@ -28866,6 +29626,26 @@ components:
             format: uuid
         currentlyOnCall:
           $ref: "#/components/schemas/OncallUserRef"
+        activeHours:
+          type: array
+          nullable: true
+          description: Hours the schedule covers. Null means always.
+          items:
+            $ref: "#/components/schemas/OncallActiveHoursRange"
+        offHoursScheduleUid:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The schedule that answers outside activeHours. Null means nobody: a
+            page waits for the next opening.
+        nextActiveAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: >-
+            When somebody is on call again. Only set when nobody is on call
+            because of the hours.
         createdAt:
           type: string
           format: date-time
@@ -28901,11 +29681,41 @@ components:
         startAt:
           type: string
           format: date-time
+          description: >-
+            Anchor of the rotation. At most 10 years ago, except in a preview
+            that sends back the start of the saved schedule it edits.
         userUids:
           type: array
           items:
             type: string
             format: uuid
+        activeHours:
+          type: array
+          nullable: true
+          x-omitempty: true
+          maxItems: 20
+          description: Hours the schedule covers. Null or absent means always.
+          items:
+            $ref: "#/components/schemas/OncallActiveHoursRange"
+        offHoursScheduleUid:
+          type: string
+          format: uuid
+          nullable: true
+          x-omitempty: true
+          description: >-
+            The schedule that answers outside activeHours, which must be set.
+
+    PreviewOncallScheduleRequest:
+      allOf:
+        - $ref: "#/components/schemas/CreateOncallScheduleRequest"
+        - type: object
+          properties:
+            uid:
+              type: string
+              format: uuid
+              description: >-
+                The saved schedule this one edits, if any, so that its overrides
+                count.
 
     UpdateOncallScheduleRequest:
       type: object
@@ -28925,11 +29735,31 @@ components:
         startAt:
           type: string
           format: date-time
+          description: >-
+            Anchor of the rotation. A new value is at most 10 years ago.
         userUids:
           type: array
           items:
             type: string
             format: uuid
+        activeHours:
+          type: array
+          nullable: true
+          x-omitempty: true
+          maxItems: 20
+          description: >-
+            Hours the schedule covers. Null goes back to always, and also clears
+            offHoursScheduleUid. Absent leaves them unchanged.
+          items:
+            $ref: "#/components/schemas/OncallActiveHoursRange"
+        offHoursScheduleUid:
+          type: string
+          format: uuid
+          nullable: true
+          x-omitempty: true
+          description: >-
+            The schedule that answers outside activeHours. Null clears it, absent
+            leaves it unchanged.
 
     OncallOverride:
       type: object
@@ -28995,6 +29825,20 @@ components:
         userUid:
           type: string
           format: uuid
+          nullable: true
+          description: >-
+            Null when nobody is on call, which only a schedule with activeHours
+            returns.
+        scheduleUid:
+          type: string
+          format: uuid
+          nullable: true
+          description: The schedule that answers in this slot. Null with userUid.
+        overrideUid:
+          type: string
+          format: uuid
+          nullable: true
+          description: The override that puts this user on call, if any
         from:
           type: string
           format: date-time
@@ -29833,7 +30677,10 @@ components:
         kind:
           type: string
           enum: [no_steps, empty_step, user_gone, schedule_gone, schedule_empty, schedule_not_started,
-            integration_off, severity_skips_people]
+            schedule_off_hours, integration_off, severity_skips_people]
+          description: |
+            `schedule_off_hours` is information, not counted in `policiesWithGaps`: the hours of
+            a schedule, and of the ones that take over from it, leave time without anybody.
         detail:
           type: string
 

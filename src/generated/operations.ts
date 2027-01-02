@@ -34,6 +34,8 @@ import type {
   AgentToken,
   AgentTokenCreated,
   AgentTokenList,
+  AlertMessage,
+  AlertReceipt,
   AppSignInDecisionRequest,
   AppSignInDecisionResponse,
   AppSignInResponse,
@@ -217,6 +219,7 @@ import type {
   MaintenanceWindowCheck,
   MaintenanceWindowCheckListResponse,
   MaintenanceWindowListResponse,
+  ManagedStatusPageSubscription,
   MeResponse,
   Member,
   MemberCoverage,
@@ -261,6 +264,7 @@ import type {
   PasskeyRegisterBeginRequest,
   PasskeyRegisterFinishRequest,
   PerCheckDependenciesResponse,
+  PreviewOncallScheduleRequest,
   PrivateRegion,
   PromoteChecksRequest,
   PropagateTemplateRequest,
@@ -298,6 +302,7 @@ import type {
   SLOStatusResponse,
   SLOStatusRow,
   SaveAsTemplateRequest,
+  SchedulePreview,
   SchedulingReviewResponse,
   ScimConnection,
   SetCheckChannelsRequest,
@@ -377,6 +382,7 @@ import type {
   UpdateStatusPageResourceRequest,
   UpdateStatusPageSectionRequest,
   UpdateStatusUpdateRequest,
+  UpdateSubscriptionComponentsRequest,
   UpdateSupportThreadRequest,
   UpdateTeamRequest,
   UpsertCheckRequest,
@@ -1432,6 +1438,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  getManagedStatusPageSubscription: {
+    method: 'GET',
+    path: '/api/v1/public/status-subscribers/manage',
+    pathParams: [],
+    queryParams: ['token'],
+  },
   getMember: {
     method: 'GET',
     path: '/api/v1/orgs/{org}/members/{uid}',
@@ -1918,7 +1930,17 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/api/v1/orgs/{org}/incidents',
     pathParams: ['org'],
-    queryParams: ['checkUid', 'state', 'kind', 'quiet', 'cursor', 'order', 'size', 'with'],
+    queryParams: [
+      'checkUid',
+      'state',
+      'integrationUid',
+      'kind',
+      'quiet',
+      'cursor',
+      'order',
+      'size',
+      'with',
+    ],
   },
   listIntegrationIdentities: {
     method: 'GET',
@@ -2287,6 +2309,18 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: ['from', 'days'],
   },
+  previewOncallScheduleDraft: {
+    method: 'POST',
+    path: '/api/v1/orgs/{org}/on-call-schedules/preview',
+    pathParams: ['org'],
+    queryParams: ['from', 'days'],
+  },
+  previewSchedule: {
+    method: 'GET',
+    path: '/api/v1/orgs/{org}/schedule-preview',
+    pathParams: ['org'],
+    queryParams: ['cron', 'timezone', 'graceSeconds'],
+  },
   promoteDiscoveredChecks: {
     method: 'POST',
     path: '/api/v1/orgs/{org}/discovery/checks/promote',
@@ -2304,6 +2338,12 @@ export const OPERATIONS = {
     path: '/api/v1/orgs/{org}/incidents/{incidentUid}/publications',
     pathParams: ['org', 'incidentUid'],
     queryParams: [],
+  },
+  receiveAlert: {
+    method: 'POST',
+    path: '/api/v1/alerts/{org}/{source}',
+    pathParams: ['org', 'source'],
+    queryParams: ['token'],
   },
   refreshToken: { method: 'POST', path: '/api/v1/auth/refresh', pathParams: [], queryParams: [] },
   register: { method: 'POST', path: '/api/v1/auth/register', pathParams: [], queryParams: [] },
@@ -2929,6 +2969,12 @@ export const OPERATIONS = {
     pathParams: ['org', 'uid'],
     queryParams: [],
   },
+  updateManagedStatusPageSubscription: {
+    method: 'PATCH',
+    path: '/api/v1/public/status-subscribers/manage',
+    pathParams: [],
+    queryParams: ['token'],
+  },
   updateMe: { method: 'PATCH', path: '/api/v1/auth/me', pathParams: [], queryParams: [] },
   updateMember: {
     method: 'PATCH',
@@ -3018,6 +3064,12 @@ export const OPERATIONS = {
     method: 'PATCH',
     path: '/api/v1/orgs/{org}/status-pages/{statusPageUid}/sections/{sectionUid}',
     pathParams: ['org', 'statusPageUid', 'sectionUid'],
+    queryParams: [],
+  },
+  updateStatusPageSubscriber: {
+    method: 'PATCH',
+    path: '/api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid}',
+    pathParams: ['org', 'statusPageUid', 'uid'],
     queryParams: [],
   },
   updateStatusUpdate: {
@@ -3927,6 +3979,16 @@ export type GetLimitsResponse = LimitsResponse;
 
 export type GetMaintenanceWindowResponse = MaintenanceWindow;
 
+export type GetManagedStatusPageSubscriptionQuery = {
+  /** Signed token of the link in the subscriber's emails. */
+  token: string;
+};
+
+export type GetManagedStatusPageSubscriptionResponse = {
+  data?: ManagedStatusPageSubscription;
+  [key: string]: unknown;
+};
+
 export type GetMemberResponse = Member;
 
 export type GetMemoryQuery = {
@@ -4473,6 +4535,8 @@ export type ListIncidentsQuery = {
   checkUid?: string;
   /** Filter by state (comma-separated, e.g., "active,resolved") */
   state?: string;
+  /** Only the incidents this alert source (integration of type `alerts`) opened. A value that is not a UUID answers 400 VALIDATION_ERROR. */
+  integrationUid?: string;
   /** Filter by incident kind, comma-separated: "check" (an outage), "degraded" (intermittence or latency) and/or "slo_burn" (an SLO error-budget burn alert), e.g. "check,degraded". Absent or empty means every kind. Any other value answers 400 VALIDATION_ERROR. */
   kind?: string;
   /** Quiet incidents, those of a check with `quietIncidents`: `exclude` (default) leaves them out, `include` lists them with the others, `only` lists nothing else. Any other value answers 400 VALIDATION_ERROR. */
@@ -5041,6 +5105,30 @@ export type PreviewOncallScheduleResponse = OncallPreviewResponse;
 
 export type PreviewOncallScheduleItem = OncallPreviewSlot;
 
+export type PreviewOncallScheduleDraftQuery = {
+  /** Window start (RFC3339). Defaults to now. */
+  from?: string;
+  /** Window length in days (1-365, default 14) */
+  days?: number;
+};
+
+export type PreviewOncallScheduleDraftBody = PreviewOncallScheduleRequest;
+
+export type PreviewOncallScheduleDraftResponse = OncallPreviewResponse;
+
+export type PreviewOncallScheduleDraftItem = OncallPreviewSlot;
+
+export type PreviewScheduleQuery = {
+  /** The cron expression, e.g. `15 3 * * 1-5`. At most 256 bytes. */
+  cron: string;
+  /** IANA timezone, `UTC` when absent. */
+  timezone?: string;
+  /** The grace time, 0 when absent. */
+  graceSeconds?: number;
+};
+
+export type PreviewScheduleResponse = SchedulePreview;
+
 export type PromoteDiscoveredChecksBody = PromoteChecksRequest;
 
 export type PromoteDiscoveredChecksResponse = {
@@ -5062,6 +5150,15 @@ export type PropagateTemplateResponse = TemplatePropagationResult;
 export type PublishIncidentBody = PublishIncidentRequest;
 
 export type PublishIncidentResponse = IncidentPublication;
+
+export type ReceiveAlertQuery = {
+  /** Token of the source, when it is not in the Authorization header */
+  token?: string;
+};
+
+export type ReceiveAlertBody = AlertMessage;
+
+export type ReceiveAlertResponse = AlertReceipt;
 
 export type RefreshTokenBody = RefreshRequest;
 
@@ -5508,6 +5605,18 @@ export type UpdateMaintenanceWindowBody = UpdateMaintenanceWindowRequest;
 
 export type UpdateMaintenanceWindowResponse = MaintenanceWindow;
 
+export type UpdateManagedStatusPageSubscriptionQuery = {
+  /** Signed token of the link in the subscriber's emails. */
+  token: string;
+};
+
+export type UpdateManagedStatusPageSubscriptionBody = UpdateSubscriptionComponentsRequest;
+
+export type UpdateManagedStatusPageSubscriptionResponse = {
+  data?: ManagedStatusPageSubscription;
+  [key: string]: unknown;
+};
+
 export type UpdateMeBody = UpdateProfileRequest;
 
 export type UpdateMeResponse = MeResponse;
@@ -5571,6 +5680,13 @@ export type UpdateStatusPageResourceResponse = StatusPageResource;
 export type UpdateStatusPageSectionBody = UpdateStatusPageSectionRequest;
 
 export type UpdateStatusPageSectionResponse = StatusPageSection;
+
+export type UpdateStatusPageSubscriberBody = UpdateSubscriptionComponentsRequest;
+
+export type UpdateStatusPageSubscriberResponse = {
+  data?: StatusPageSubscriber;
+  [key: string]: unknown;
+};
 
 export type UpdateStatusUpdateBody = UpdateStatusUpdateRequest;
 

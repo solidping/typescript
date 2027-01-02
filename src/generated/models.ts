@@ -465,6 +465,33 @@ export interface AgentTokenList {
   [key: string]: unknown;
 }
 
+/** One alert group of another tool. Every field is optional. */
+export interface AlertMessage {
+  /** `resolved`, `ok` and `recovered` (any case) close the incident. Any other value, or none, is firing. */
+  status?: string;
+  /** Identifier of the alert in the tool, which links its end to its start. Missing: the title. */
+  groupKey?: string;
+  /** Title of the incident, cut at 150 characters. Missing: `commonAnnotations.summary`, else `commonLabels.alertname`, else "Alert from <source>". */
+  title?: string;
+  /** Description of the incident, cut at 3,000 characters. Missing: `commonAnnotations.description`. */
+  message?: string;
+  /** Link to the tool (http or https) */
+  externalURL?: string;
+  commonLabels?: Record<string, unknown>;
+  commonAnnotations?: Record<string, unknown>;
+  /** The alerts of the group. The incident keeps the first 50, with `status`, `labels`, `annotations.summary`, `startsAt` and `generatorURL`. */
+  alerts?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+export interface AlertReceipt {
+  /** `ignored`: the alert ended and no incident was open for it. */
+  result: 'opened' | 'updated' | 'resolved' | 'ignored' | (string & {});
+  /** Absent when `result` is `ignored` */
+  incidentUid?: string;
+  [key: string]: unknown;
+}
+
 export interface AppSignInDecisionRequest {
   /** The `requestId` of the confirmation page's address */
   requestId: string;
@@ -731,10 +758,10 @@ export interface ChangePasswordRequest {
 
 export interface Channel {
   uid: string;
-  /** Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...) */
+  /** Integration type (slack, discord, webhook, email, otlp-logs, syslog, alerts, ...) */
   type: string;
   name: string;
-  /** Optional per-organization-unique manifest key set by `sp apply`. */
+  /** Optional per-organization-unique manifest key set by `sp apply`. An integration of type `alerts` always has one: it is part of the address the other tool posts to, and the server makes it from the name. */
   slug?: string;
   /** Name of the `sp apply` manifest that owns this channel. */
   managedBy?: string;
@@ -760,7 +787,7 @@ export interface Channel {
   auditStream?: AuditStream;
   /** Names of the webhook or otlp-logs headers sealed at rest (`settings.secretHeaders`), sorted. Their values are never returned. */
   secretHeaderNames?: Array<string>;
-  /** True when credential settings were masked because the caller is not an org admin: webhook URLs (`settings.webhook_url` of discord, googlechat, mattermost, msteams and slack-webhook, `settings.url` of webhook) keep only their scheme and host (`https://hooks.slack.com/…`), and webhook header values ... */
+  /** True when credential settings were masked because the caller is not an org admin: webhook URLs (`settings.webhook_url` of discord, googlechat, mattermost, msteams and slack-webhook, `settings.url` of webhook) keep only their scheme and host (`https://hooks.slack.com/…`), and webhook header values, ... */
   masked?: boolean;
   [key: string]: unknown;
 }
@@ -957,6 +984,19 @@ export interface Check {
   slowBaseline?: Array<SlowBaselineRegion>;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** When the job of a heartbeat runs, instead of `period`. Absent for a heartbeat at a regular interval and for every other type. */
+  schedule?: {
+    /** A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`). At most 256 bytes. */
+    cron: string;
+    /** IANA timezone the expression is read in. `UTC` when absent. */
+    timezone?: string;
+    [key: string]: unknown;
+  };
+  /** Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule ... */
+  graceSeconds?: number;
+  /** Heartbeat only: how long a run may last after its `running` signal before the alert. */
+  maxRunSeconds?: number;
+  heartbeat?: CheckHeartbeat;
   /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
   quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies at save time, so results and incidents carry the flipped status while the raw verdict stays available in the result output. ... */
@@ -1175,6 +1215,19 @@ export interface CheckGroupTeamListResponse {
   [key: string]: unknown;
 }
 
+/** What a heartbeat received and what it waits for. Absent for every other type. */
+export interface CheckHeartbeat {
+  /** When the next signal is expected. Absent while the check is disabled, and for a heartbeat at a regular interval that received nothing yet. */
+  expectedAt?: string;
+  /** When the absence of the signal opens an incident, or when the run in progress has lasted too long. Absent for a heartbeat without a schedule or a grace time and with no run in progress. */
+  deadlineAt?: string;
+  /** Time of the last signal. */
+  lastBeatAt?: string;
+  /** Set while a run is in progress. */
+  runStartedAt?: string;
+  [key: string]: unknown;
+}
+
 export interface CheckJobListResponse {
   data?: Array<CheckJobView>;
   [key: string]: unknown;
@@ -1371,6 +1424,19 @@ export interface CheckListItem {
   slowBaseline?: Array<SlowBaselineRegion>;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** When the job of a heartbeat runs, instead of `period`. Absent for a heartbeat at a regular interval and for every other type. */
+  schedule?: {
+    /** A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`). At most 256 bytes. */
+    cron: string;
+    /** IANA timezone the expression is read in. `UTC` when absent. */
+    timezone?: string;
+    [key: string]: unknown;
+  };
+  /** Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule ... */
+  graceSeconds?: number;
+  /** Heartbeat only: how long a run may last after its `running` signal before the alert. */
+  maxRunSeconds?: number;
+  heartbeat?: CheckHeartbeat;
   /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
   quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies at save time, so results and incidents carry the flipped status while the raw verdict stays available in the result output. ... */
@@ -1420,6 +1486,15 @@ export interface CheckRun {
   steps?: number;
   /** Progress reported by the last slice. */
   progress?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+/** The times a heartbeat expects its job (since v0.82). */
+export interface CheckSchedule {
+  /** A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`). At most 256 bytes. */
+  cron: string;
+  /** IANA timezone the expression is read in. `UTC` when absent. */
+  timezone?: string;
   [key: string]: unknown;
 }
 
@@ -1622,6 +1697,9 @@ export interface CheckVersionSnapshot {
   agentUid?: string;
   enabled?: boolean;
   period?: string;
+  schedule?: CheckSchedule;
+  graceSeconds?: number;
+  maxRunSeconds?: number;
   labels?: Record<string, string>;
   [key: string]: unknown;
 }
@@ -1744,9 +1822,11 @@ export interface CrawlReportListResponse {
 }
 
 export interface CreateChannelRequest {
-  /** Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...) */
+  /** Integration type (slack, discord, webhook, email, otlp-logs, syslog, alerts, ...) */
   type: string;
   name: string;
+  /** Optional, unique in the organization (409 when taken). Omitted for an integration of type `alerts`: made from the name. */
+  slug?: string;
   enabled?: boolean;
   isDefault?: boolean;
   settings?: Record<string, unknown>;
@@ -1860,6 +1940,18 @@ export interface CreateCheckFromTemplateRequest {
   slowAuto?: boolean;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** When the job of a heartbeat runs, instead of `period`. Absent for a heartbeat at a regular interval and for every other type. */
+  schedule?: {
+    /** A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`). At most 256 bytes. */
+    cron: string;
+    /** IANA timezone the expression is read in. `UTC` when absent. */
+    timezone?: string;
+    [key: string]: unknown;
+  };
+  /** Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule ... */
+  graceSeconds?: number;
+  /** Heartbeat only: how long a run may last after its `running` signal before the alert. */
+  maxRunSeconds?: number;
   /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
   quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false. Note that a timeout counts as healthy (reports up) on an inverted check. */
@@ -1998,6 +2090,18 @@ export interface CreateCheckRequest {
   slowAuto?: boolean;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. */
   degradedEnabled?: boolean;
+  /** When the job of a heartbeat runs, instead of `period`. Absent for a heartbeat at a regular interval and for every other type. */
+  schedule?: {
+    /** A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`). At most 256 bytes. */
+    cron: string;
+    /** IANA timezone the expression is read in. `UTC` when absent. */
+    timezone?: string;
+    [key: string]: unknown;
+  };
+  /** Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule ... */
+  graceSeconds?: number;
+  /** Heartbeat only: how long a run may last after its `running` signal before the alert. */
+  maxRunSeconds?: number;
   /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
   quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false. Note that a timeout counts as healthy (reports up) on an inverted check. */
@@ -2106,8 +2210,13 @@ export interface CreateOncallScheduleRequest {
   rotationType: string;
   handoffTime: string;
   handoffWeekday?: number;
+  /** Anchor of the rotation. At most 10 years ago, except in a preview that sends back the start of the saved schedule it edits. */
   startAt: string;
   userUids?: Array<string>;
+  /** Hours the schedule covers. Null or absent means always. */
+  activeHours?: Array<OncallActiveHoursRange> | null;
+  /** The schedule that answers outside activeHours, which must be set. */
+  offHoursScheduleUid?: string | null;
   [key: string]: unknown;
 }
 
@@ -2183,6 +2292,8 @@ export interface CreateStatusPageEndpointSubscriberRequest {
   signingSecret?: string;
   scope?: 'page' | 'incident' | (string & {});
   incidentUid?: string;
+  /** Components of the page this delivery follows. Absent or null is the whole page; the rules are those of StatusPageSubscribeRequest. */
+  componentUids?: Array<string> | null;
   [key: string]: unknown;
 }
 
@@ -2820,7 +2931,7 @@ export interface Error {
     | 'DOMAIN_MANAGED'
     | 'SSO_SESSION_LIMITED'
     | (string & {});
-  /** Detailed error explanation */
+  /** Detailed error explanation. Absent from a `500` answer: the error is in the log of the server. */
   detail?: string;
   /** With `SSO_SIGN_IN_REQUIRED`: what the accounts of this mail domain sign in with. Since v0.81. */
   provider?: {
@@ -3461,8 +3572,18 @@ export interface IncidentDetail {
   checkUid?: string;
   checkSlug?: string;
   checkName?: string;
-  /** Who opened the incident: `check` (the check pipeline, auto-resolved on recovery) or `declared` (a human, from Slack or the API; only a human resolves it). */
+  /** Who opened the incident: `check` (the check pipeline, auto-resolved on recovery) or `declared` (a human, from Slack or the API, or an alert source, then named by `alertSource`; only a person, or the source that opened it, resolves it). */
   source?: 'check' | 'declared' | (string & {});
+  /** The alert source (integration of type `alerts`) that opened the incident, still named once deleted. Null when a check or a person opened it. */
+  alertSource?: {
+    uid: string;
+    slug: string;
+    name: string;
+    [key: string]: unknown;
+  } | null;
+  resolvedBy?: string;
+  /** How a resolved incident closed: auto, manual, expired, escalated, disabled, check_deleted, check_disabled or source_removed (the alert source that opened it was deleted or disabled). */
+  resolutionType?: string;
   /** Declared incidents only. */
   severity?: 'critical' | 'major' | 'minor' | (string & {});
   /** Markdown post-mortem. Returned by the detail endpoint and the post-mortem endpoints only. */
@@ -3506,7 +3627,7 @@ export interface IncidentDetail {
   titleI18n?: LocalizedText;
   description?: string;
   check?: IncidentCheck;
-  /** Snapshot of the failing result captured at incident open/reopen: `failure_reason` (string), `first_result` (object — resultUid/status/region/duration/periodStart/output, plus agentUid/agentName when a private location agent ran it, the name being the one at that time), and, after a relapse, ... */
+  /** Snapshot of the failing result captured at incident open/reopen: `alerts`, `alertCount` and `externalUrl` on an incident of an alert source (the first 50 alerts of the group, how many it has, and the link to the tool); `failure_reason` (string), `first_result` (object — ... */
   details?: Record<string, unknown>;
   /** Evidence blobs attached to this incident (spec 2026-08-21-01). Present on the DETAIL endpoint only — the list endpoint never populates it. Today the only kind is `screenshot`: the image a browser check captured when the incident opened or reopened, for checks with the browser `screenshot` option ... */
   attachments?: Array<IncidentAttachment>;
@@ -3678,6 +3799,7 @@ export interface Job {
   uid: string;
   organizationUid?: string;
   type?: string;
+  /** Empty for a viewer on the jobs that send an email (`email`, `report_test_send`): it holds the recipient's address. */
   config?: Record<string, unknown>;
   status?: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | (string & {});
   createdAt?: string;
@@ -4116,6 +4238,15 @@ export interface MaintenanceWindowOccurrence {
   [key: string]: unknown;
 }
 
+export interface ManagedStatusPageSubscription {
+  /** Masked address, e.g. "a***@acme.com". */
+  email: string;
+  statusPageUid: string;
+  /** Components the subscription follows. Null is the whole page. An empty list means the chosen components left the page: only the general announcements still arrive. */
+  componentUids: Array<string> | null;
+  [key: string]: unknown;
+}
+
 export interface MeResponse {
   user?: UserSummary;
   organization?: OrganizationSummary;
@@ -4407,6 +4538,7 @@ export interface MonitoringCoverageDisabledCheck {
 export interface MonitoringCoverageGap {
   /** 1-based step number; 0 for a policy-wide gap */
   step: number;
+  /** `schedule_off_hours` is information, not counted in `policiesWithGaps`: the hours of a schedule, and of the ones that take over from it, leave time without anybody. */
   kind:
     | 'no_steps'
     | 'empty_step'
@@ -4414,6 +4546,7 @@ export interface MonitoringCoverageGap {
     | 'schedule_gone'
     | 'schedule_empty'
     | 'schedule_not_started'
+    | 'schedule_off_hours'
     | 'integration_off'
     | 'severity_skips_people'
     | (string & {});
@@ -4619,6 +4752,17 @@ export interface OnboardingStep {
   [key: string]: unknown;
 }
 
+/** A range of hours on the clock of the schedule's timezone. It belongs to the days it starts: one that ends at or before its start ends the next day, and one that ends at its start lasts 24 hours. */
+export interface OncallActiveHoursRange {
+  /** Days the range starts, 0 (Mon) .. 6 (Sun), each one once */
+  days: Array<number>;
+  /** HH:MM (24h) */
+  from: string;
+  /** HH:MM (24h) */
+  to: string;
+  [key: string]: unknown;
+}
+
 export interface OncallIcalFeedResponse {
   secret: string;
   url: string;
@@ -4649,7 +4793,12 @@ export interface OncallPreviewResponse {
 }
 
 export interface OncallPreviewSlot {
-  userUid: string;
+  /** Null when nobody is on call, which only a schedule with activeHours returns. */
+  userUid: string | null;
+  /** The schedule that answers in this slot. Null with userUid. */
+  scheduleUid?: string | null;
+  /** The override that puts this user on call, if any */
+  overrideUid?: string | null;
   from: string;
   to: string;
   [key: string]: unknown;
@@ -4670,6 +4819,12 @@ export interface OncallSchedule {
   icalEnabled: boolean;
   userUids?: Array<string>;
   currentlyOnCall?: OncallUserRef;
+  /** Hours the schedule covers. Null means always. */
+  activeHours?: Array<OncallActiveHoursRange> | null;
+  /** The schedule that answers outside activeHours. Null means nobody: a page waits for the next opening. */
+  offHoursScheduleUid?: string | null;
+  /** When somebody is on call again. Only set when nobody is on call because of the hours. */
+  nextActiveAt?: string;
   createdAt: string;
   updatedAt: string;
   [key: string]: unknown;
@@ -4684,6 +4839,8 @@ export interface OncallUserRef {
   uid: string;
   name: string;
   email: string;
+  /** The schedule that answered: this one, or the one that takes over outside its hours. */
+  scheduleUid?: string;
   [key: string]: unknown;
 }
 
@@ -5042,6 +5199,26 @@ export interface PeriodIncidents {
   averageSeconds?: number;
   /** Sum of clamped incident durations. */
   totalDowntimeSeconds?: number;
+  [key: string]: unknown;
+}
+
+export interface PreviewOncallScheduleRequest {
+  name: string;
+  description?: string;
+  timezone: string;
+  /** One of: daily, weekly */
+  rotationType: string;
+  handoffTime: string;
+  handoffWeekday?: number;
+  /** Anchor of the rotation. At most 10 years ago, except in a preview that sends back the start of the saved schedule it edits. */
+  startAt: string;
+  userUids?: Array<string>;
+  /** Hours the schedule covers. Null or absent means always. */
+  activeHours?: Array<OncallActiveHoursRange> | null;
+  /** The schedule that answers outside activeHours, which must be set. */
+  offHoursScheduleUid?: string | null;
+  /** The saved schedule this one edits, if any, so that its overrides count. */
+  uid?: string;
   [key: string]: unknown;
 }
 
@@ -5491,8 +5668,10 @@ export interface ReportSchedule {
   name?: string;
   frequency?: 'weekly' | 'monthly' | (string & {});
   timezone?: string;
-  /** PII — returned only to the organization's own admins. */
+  /** PII, returned only to members who can edit report schedules (role `user` and above). Always empty for a viewer: read `recipientCount` to tell a schedule without recipients. */
   recipients?: Array<string>;
+  /** Number of recipients, returned to every member. */
+  recipientCount?: number;
   checkUids?: Array<string>;
   checkGroupUids?: Array<string>;
   includeSlos?: boolean;
@@ -5748,6 +5927,22 @@ export interface SaveAsTemplateRequest {
   [key: string]: unknown;
 }
 
+export interface SchedulePreview {
+  /** The next five occurrences. */
+  occurrences: Array<{
+    /** When the signal is expected, with the offset of the timezone. */
+    expectedAt: string;
+    /** The end of the grace time, when the alert goes out. */
+    deadlineAt: string;
+    [key: string]: unknown;
+  }>;
+  /** The shortest time between two occurrences. The grace time must be shorter. */
+  shortestGapSeconds: number;
+  /** The longest time between two occurrences, stored as the period of the check. */
+  longestGapSeconds: number;
+  [key: string]: unknown;
+}
+
 /** The advice of a region as a code, for a client to word it. */
 export type SchedulingAdviceCode =
   | 'no_worker'
@@ -5902,7 +6097,7 @@ export interface SecondFactorRefusal {
     | 'DOMAIN_MANAGED'
     | 'SSO_SESSION_LIMITED'
     | (string & {});
-  /** Detailed error explanation */
+  /** Detailed error explanation. Absent from a `500` answer: the error is in the log of the server. */
   detail?: string;
   /** With `SSO_SIGN_IN_REQUIRED`: what the accounts of this mail domain sign in with. Since v0.81. */
   provider?: {
@@ -6234,6 +6429,8 @@ export interface StatusPageEndpointSubscriber {
   /** Subscription scope ("page" or "incident") */
   scope: string;
   incidentUid?: string;
+  /** Components of the page the subscription follows. Null is the whole page. An empty list follows no component any more: it only gets the general announcements. Always present. */
+  componentUids: Array<string> | null;
   confirmed: boolean;
   createdAt: string;
   /** Returned EXACTLY ONCE, on creation. It is stored encrypted and never appears on any other response, so copy it now: without it the HMAC on every delivery is unverifiable. */
@@ -6368,6 +6565,8 @@ export interface StatusPageSubscribeRequest {
   scope?: 'page' | 'incident' | (string & {});
   /** Required when scope is "incident". */
   incidentUid?: string;
+  /** Components of the page to follow. Absent or null is the whole page. An empty list, a UID that is not a live component of the page, or a list with scope "incident" is a VALIDATION_ERROR. */
+  componentUids?: Array<string> | null;
   [key: string]: unknown;
 }
 
@@ -6385,6 +6584,8 @@ export interface StatusPageSubscriber {
   /** Subscription scope ("page" or "incident") */
   scope: string;
   incidentUid?: string;
+  /** Components of the page the subscription follows. Null is the whole page. An empty list follows no component any more: it only gets the general announcements. Always present. */
+  componentUids: Array<string> | null;
   confirmed: boolean;
   createdAt: string;
   [key: string]: unknown;
@@ -6624,6 +6825,12 @@ export interface SystemWorker {
   /** Where the agent runs (kubernetes, docker, podman, binary), agents only */
   runtime?: string | null;
   selfUpdated?: boolean;
+  /** The server asked the agent to upgrade and it came back on its old version */
+  upgradeIgnored?: boolean;
+  /** The longest silence the agent asked for on its connection. Absent when none */
+  maxIdleSeconds?: number;
+  /** How long the agent may stay silent before it counts as offline, agents only */
+  offlineAfterSeconds?: number;
   /** The host the agent reports it runs on, agents only */
   system?: Record<string, unknown> | null;
   [key: string]: unknown;
@@ -6946,6 +7153,18 @@ export interface UpdateCheckRequest {
   slowAuto?: boolean;
   /** Whether degraded detection runs on this check. When false, degraded detection is not evaluated for this check. New checks are on; every check that predates the feature is off. Turning it off resolves the check's open degraded incident, if any. Omit to leave unchanged. */
   degradedEnabled?: boolean;
+  /** When the job of a heartbeat runs, instead of `period`. Omit to leave unchanged. `null`, sent with a `period`, goes back to a regular interval. Sent with a `period`, or a `period` alone on a check that has a schedule, is a `VALIDATION_ERROR`. */
+  schedule?: {
+    /** A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`). At most 256 bytes. */
+    cron: string;
+    /** IANA timezone the expression is read in. `UTC` when absent. */
+    timezone?: string;
+    [key: string]: unknown;
+  } | null;
+  /** Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule ... */
+  graceSeconds?: number | null;
+  /** Heartbeat only: how long a run may last after its `running` signal before the alert. Omit to leave unchanged, `null` removes it. */
+  maxRunSeconds?: number | null;
   /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
   quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies from the next saved result; existing history keeps its meaning. Omit to leave unchanged. */
@@ -7030,8 +7249,13 @@ export interface UpdateOncallScheduleRequest {
   rotationType?: string;
   handoffTime?: string;
   handoffWeekday?: number;
+  /** Anchor of the rotation. A new value is at most 10 years ago. */
   startAt?: string;
   userUids?: Array<string>;
+  /** Hours the schedule covers. Null goes back to always, and also clears offHoursScheduleUid. Absent leaves them unchanged. */
+  activeHours?: Array<OncallActiveHoursRange> | null;
+  /** The schedule that answers outside activeHours. Null clears it, absent leaves it unchanged. */
+  offHoursScheduleUid?: string | null;
   [key: string]: unknown;
 }
 
@@ -7238,7 +7462,7 @@ export interface UpdateStatusUpdateRequest {
   sectionUid?: string | null;
   /** Set/change the check (must be a resource of the update's status page), or clear it with null. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear). Clearing checkUid does not implicitly clear sectionUid. */
   checkUid?: string | null;
-  /** Set/change the incident, or clear it with null. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear). */
+  /** Set/change the incident, or clear it with null. It must belong to the organization (404 otherwise) and match the update's check, which is filled from the incident when the update has none. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear). */
   incidentUid?: string | null;
   title?: string;
   bodyMarkdown?: string;
@@ -7246,6 +7470,12 @@ export interface UpdateStatusUpdateRequest {
   linkUrl?: string | null;
   kind?: string;
   publishedAt?: string;
+  [key: string]: unknown;
+}
+
+export interface UpdateSubscriptionComponentsRequest {
+  /** Components of the page to follow, or null for the whole page. The field must be present. An empty list, or a UID that is not a live component of the page, is a VALIDATION_ERROR. */
+  componentUids: Array<string> | null;
   [key: string]: unknown;
 }
 
@@ -7268,6 +7498,18 @@ export interface UpdateTeamRequest {
 export interface UpsertCheckRequest {
   /** Re-notify the check's channels every this many seconds while an incident stays open and unacknowledged (`incident.reminder`). `null` inherits the organization default, `0` turns reminders off, otherwise 900 to 86400 (15 minutes to 24 hours). Any other value is a `VALIDATION_ERROR`. Sent explicitly ... */
   reminderIntervalSeconds?: number | null;
+  /** When the job of a heartbeat runs, instead of `period`. Omit to leave unchanged. `null`, sent with a `period`, goes back to a regular interval. Sent with a `period`, or a `period` alone on a check that has a schedule, is a `VALIDATION_ERROR`. */
+  schedule?: {
+    /** A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`). At most 256 bytes. */
+    cron: string;
+    /** IANA timezone the expression is read in. `UTC` when absent. */
+    timezone?: string;
+    [key: string]: unknown;
+  } | null;
+  /** Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule ... */
+  graceSeconds?: number | null;
+  /** Heartbeat only: how long a run may last after its `running` signal before the alert. Omit to leave unchanged, `null` removes it. */
+  maxRunSeconds?: number | null;
   /** The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts ... */
   quietIncidents?: boolean;
   /** Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false on create; on update the flip applies from the next saved result. Omit to leave unchanged. Note that a timeout counts as healthy ... */
@@ -7458,6 +7700,15 @@ export interface ValidateCheckRequest {
   agentUid?: string | null;
   /** Proposed execution interval (`HH:MM:SS` or a Go duration). Optional; when absent, neither the per-type period bounds nor the checks-per-minute projection are evaluated. */
   period?: string;
+  schedule?: CheckSchedule;
+  /** Heartbeat only. Validated by the same rules as create. */
+  graceSeconds?: number;
+  /** Heartbeat only. Validated by the same rules as create. */
+  maxRunSeconds?: number;
+  /** Validated against the schedule and the grace time of a heartbeat. */
+  confirmationPeriodSeconds?: number;
+  /** Validated against the schedule and the grace time of a heartbeat. */
+  recoveryPeriodSeconds?: number;
   /** Proposed enabled state; absent means enabled. A disabled check is scheduled nowhere and can never push the organization over its checks-per-minute cap. */
   enabled?: boolean;
   /** UID of the check being edited. Its slug is then not reported as a collision with itself, and the checks-per-minute projection replaces its stored row instead of adding a second one. Omit when creating. */
