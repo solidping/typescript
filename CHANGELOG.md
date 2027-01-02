@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/solidping/typescript/compare/v0.15.0...v0.16.0) (2027-01-02)
+
+
+### Features
+
+* **api:** update dependency solidping/solidping to v0.82.0 ([#52](https://github.com/solidping/typescript/issues/52)) ([f5538b6](https://github.com/solidping/typescript/commit/f5538b6d33572581ed852f35e646f2f6b5776916))
+
 ## [0.15.0](https://github.com/solidping/typescript/compare/v0.14.0...v0.15.0) (2027-01-01)
 
 The client now follows the SolidPing API up to v0.81.0, which brings single sign-on and SCIM to organizations.
